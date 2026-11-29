@@ -1763,7 +1763,7 @@ const diasDelMes = (mes) => { const [y, m] = mes.split('-').map(Number), n = new
 async function datosHoras(mes) {
   const dias = diasDelMes(mes), ini = dias[0], fin = dias[dias.length - 1];
   const [clases, profes, equipo, cambios, festivos] = await Promise.all([
-    q(sb.from('clases').select('id,nombre,activa,profesora_id,escuela_amiga_id,' + SEL_HOR).eq('activa', true).is('escuela_amiga_id', null)),
+    q(sb.from('clases').select('id,nombre,activa,privada,profesora_id,escuela_amiga_id,' + SEL_HOR).eq('activa', true).is('escuela_amiga_id', null)),
     q(sb.from('profesoras').select('id,nombre,activa').order('nombre')),
     intentar(() => q(sb.rpc('equipo_sin_ficha'))),
     q(sb.from('clases_cambios').select('*').gte('fecha', ini).lte('fecha', fin).order('fecha')),
@@ -1850,7 +1850,8 @@ async function pantallaHoras(params) {
    · Plus o extra para cualquiera. Pagar = gasto en Caja marcado como contabilidad (efectivo o banco). */
 const veContab = () => S.admin || puedeVer('contabilidad');
 const editaContab = () => S.admin || puedeEditar('contabilidad');
-const TARIFAS = [8, 10, 12.5, 15];
+const TARIFAS = [8, 10, 12, 12.5, 15];
+const TARIFA_PILATES = 12;   // precio por hora por defecto de quien da Pilates
 const esContab = (x) => !!x.contabilidad;
 const mesContab = (params) => { const m = params.get('mes'); return /^\d{4}-\d{2}$/.test(m || '') ? m : hoyISO().slice(0, 7); };
 const esAmigaK = (k) => String(k || '').startsWith('a:');
@@ -1878,7 +1879,13 @@ async function datosContab(mes) {
     return { mes, persona: k, nombre: pv ? pv.nombre : nombre, tipo: t, tarifa: pv ? pv.tarifa : null, cuota: pv ? pv.cuota : null,
       horas_semana: pv ? pv.horas_semana : null, dias_semana: pv ? pv.dias_semana : null, dias_falta: 0, pluses: [], guardada: false };
   };
-  ((horas && horas.lista) || []).filter((x) => x.k !== 'sin').forEach((x) => { const r = base(x.k, x.nombre, 'horas'); r.horasMes = x.min / 60; P.set(x.k, r); });
+  ((horas && horas.lista) || []).filter((x) => x.k !== 'sin').forEach((x) => {
+    const r = base(x.k, x.nombre, 'horas'); r.horasMes = x.min / 60;
+    // Quien da Pilates: 12 €/h por defecto si aún no tiene precio
+    r.pilates = Object.values(x.clases).some((g) => g.c.privada) || x.extra.some((e) => e.c.privada);
+    if (r.pilates && r.tipo === 'horas' && !r.guardada && r.tarifa == null) r.tarifa = TARIFA_PILATES;
+    P.set(x.k, r);
+  });
   filas.forEach((r) => { if (!P.has(r.persona)) P.set(r.persona, base(r.persona, r.nombre, r.tipo)); });
   Object.values(previa).filter((r) => r.tipo === 'fija').forEach((r) => { if (!P.has(r.persona)) P.set(r.persona, base(r.persona, r.nombre, 'fija')); });
   // Escuela amiga (a:<id>): lo que nos paga; la cantidad se escribe cada mes (se recuerda la del mes pasado)
@@ -1962,7 +1969,7 @@ async function formPagoEquipo(params) {
     pintar(cabecera(nueva ? 'Añadir persona' : r.nombre, { volver, sub: `Contabilidad · ${nombreMes(mes + '-01')}` }) + `<main class="cont"><form class="form tarjeta" id="frm">
       ${nueva ? `<div class="campo"><label for="c_nombre">Nombre *</label><input id="c_nombre" value="${esc(r.nombre)}" placeholder="María, monitor de verano…" required></div>` : ''}
       ${nueva || (manual && !r.pago) ? `<div class="campo"><label>¿Cómo cobra?</label><div class="filtros tipos-ini">${[['fija', 'Cuota fija al mes'], ['horas', 'Por horas']].map(([k, t]) => `<button type="button" data-tipo="${k}" class="${r.tipo === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>` : ''}
-      ${r.tipo === 'horas' ? `<div class="campo"><label>Precio por hora este mes</label><div class="tarifas">${TARIFAS.map((t) => `<button type="button" data-tarifa="${t}" class="${+r.tarifa === t ? 'on' : ''}" ${dis}>${eur(t)}<small>/hora</small></button>`).join('')}</div></div>
+      ${r.tipo === 'horas' ? `<div class="campo"><label>Precio por hora este mes</label><div class="tarifas">${TARIFAS.map((t) => `<button type="button" data-tarifa="${t}" class="${+r.tarifa === t ? 'on' : ''}" ${dis}>${eur(t)}<small>/hora</small></button>`).join('')}</div>${r.pilates ? `<div class="ayuda">Da Pilates: ${eur(TARIFA_PILATES)}/hora por defecto.</div>` : ''}</div>
         ${horasAuto ? `<div class="contab-auto">${ico('clases', 14)} ${horasTxt((+r.horas || 0) * 60)} este mes, sacadas de <a href="#/horas?mes=${mes}">Horas del mes</a></div>`
           : `<div class="campo"><label for="c_horas">Horas de este mes</label><input id="c_horas" type="number" step="0.25" min="0" inputmode="decimal" value="${esc(r.horas || '')}" ${dis}></div>`}
         <div class="contab-cuenta"><span>${horasTxt((+r.horas || 0) * 60)} × ${r.tarifa ? eur(r.tarifa) : '—'}</span><b>${eur((+r.tarifa || 0) * (+r.horas || 0))}</b></div>`
