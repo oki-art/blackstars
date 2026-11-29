@@ -1787,7 +1787,7 @@ function calcularHoras(mes, { dias, clases, profes, equipo, cambios, festivos })
       if (cb) {
         const quien = cb.anulada ? null : cb.cubre_profesora_id ? 'p:' + cb.cubre_profesora_id : 'e:' + cb.cubre_perfil_id;
         if (quien === titular) { /* sin cambio real */ } else {
-          if (quien) { const x = de(quien); x.min += min; x.n++; x.extra.push({ f, c, min, por: nombre[titular] }); }
+          if (quien) { const x = de(quien); x.min += min; x.n++; x.extra.push({ f, c, min, por: nombre[titular], cb }); }
           de(titular).faltas.push({ f, c, min, cubre: quien ? nombre[quien] || '¿?' : null, cb });
           return;
         }
@@ -1817,10 +1817,12 @@ async function pantallaHoras(params) {
   const [y, m] = mes.split('-').map(Number);
   const prev = m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`, next = m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`;
   const diaC = (f) => capital(aFecha(f).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }));
+  // Cada falta o cambio se puede tocar para corregirlo o borrarlo (quien edita la caja)
+  const movCambio = (cb, cuerpo) => ed ? `<a class="mov mov-edit" href="#/caja/cambio?mes=${mes}&id=${cb.id}">${cuerpo}<span class="mov-lapiz" aria-label="Corregir">${ico('lapiz', 16)}</span></a>` : `<div class="mov">${cuerpo}</div>`;
   const tarjeta = (x) => {
     const filas = Object.values(x.clases).sort((a, b) => ordenClase(a.c) - ordenClase(b.c)).map((g) => `<div class="mov"><span class="txt"><span class="tit">${esc(g.c.nombre)}</span><span class="det">${esc(textoHorario(g.c))} · ${g.n} clase${g.n === 1 ? '' : 's'}</span></span><b>${horasTxt(g.min)}</b></div>`)
-      .concat(x.extra.map((e) => `<div class="mov"><span class="txt"><span class="tit">Cubrió${e.por ? ' a ' + esc(e.por.split(' ')[0]) : ''} · ${esc(e.c.nombre)}</span><span class="det">${diaC(e.f)}</span></span><b class="in">+${horasTxt(e.min)}</b></div>`))
-      .concat(x.faltas.map((e) => `<div class="mov"><span class="txt"><span class="tit">${e.cubre ? 'Faltó · la cubrió ' + esc(e.cubre.split(' ')[0]) : 'Clase anulada'} · ${esc(e.c.nombre)}</span><span class="det">${diaC(e.f)}${e.cb.nota ? ' · ' + esc(e.cb.nota) : ''}</span></span><b class="out">−${horasTxt(e.min)}</b></div>`));
+      .concat(x.extra.map((e) => movCambio(e.cb, `<span class="txt"><span class="tit">Cubrió${e.por ? ' a ' + esc(e.por.split(' ')[0]) : ''} · ${esc(e.c.nombre)}</span><span class="det">${diaC(e.f)}</span></span><b class="in">+${horasTxt(e.min)}</b>`)))
+      .concat(x.faltas.map((e) => movCambio(e.cb, `<span class="txt"><span class="tit">${e.cubre ? 'Faltó · la cubrió ' + esc(e.cubre.split(' ')[0]) : 'Clase anulada'} · ${esc(e.c.nombre)}</span><span class="det">${diaC(e.f)}${e.cb.nota ? ' · ' + esc(e.cb.nota) : ''}</span></span><b class="out">−${horasTxt(e.min)}</b>`)));
     const det = [`${x.n} clase${x.n === 1 ? '' : 's'}`, x.extra.length ? `cubrió ${x.extra.length}` : '', x.faltas.length ? `faltó ${x.faltas.length}` : ''].filter(Boolean).join(' · ');
     // Por defecto (las de sus clases), restadas (faltó), sumadas (cubrió a otra) y final
     const menos = x.faltas.reduce((t, e) => t + e.min, 0), mas = x.extra.reduce((t, e) => t + e.min, 0);
@@ -1836,6 +1838,7 @@ async function pantallaHoras(params) {
     <div class="lista">${r.lista.map(tarjeta).join('') || vacio('No hay clases con horario este mes.')}</div>
     ${ed ? `<a class="btn sec" href="#/caja/cambio?mes=${mes}">${ico('mas')} Apuntar una falta o un cambio</a>` : ''}
     <div class="seccion">Faltas y cambios del mes</div>
+    ${ed && d.cambios.length ? '<div class="ayuda" style="margin:-4px 4px 8px">Toca una para corregirla o borrarla.</div>' : ''}
     <div class="lista">${d.cambios.map((c) => { const cl = d.clases.find((x) => x.id === c.clase_id); const quien = c.anulada ? 'Anulada' : 'La da ' + ((c.cubre_profesora_id ? (d.profes.find((p) => p.id === c.cubre_profesora_id) || {}).nombre : (d.equipo.find((e) => e.id === c.cubre_perfil_id) || {}).nombre) || '¿?');
       return fila({ iconoHtml: `<span class="ini">${ico('profe', 18)}</span>`, href: ed ? `#/caja/cambio?mes=${mes}&id=${c.id}` : `#/horas?mes=${mes}`, tit: `${diaC(c.fecha)} · ${cl ? cl.nombre : 'Clase'}`, det: esc(quien + (c.nota ? ' · ' + c.nota : '')) }); }).join('') || vacio('Ninguna falta apuntada.')}</div>
     <div class="seccion">Días sin clase</div>
@@ -2206,11 +2209,14 @@ async function formCobroAmiga(params) {
 async function formCambio(params) {
   if (!puedeEditar('caja')) return sinPermiso();
   const id = params.get('id'), mes = params.get('mes') || hoyISO().slice(0, 7), desdeInicio = params.get('desde') === 'inicio', volver = desdeInicio ? '#/inicio' : `#/horas?mes=${mes}`;
-  const reg = id ? await q(sb.from('clases_cambios').select('*').eq('id', id).single()) : null;
+  let reg = id ? await q(sb.from('clases_cambios').select('*').eq('id', id).single()) : null;
+  const original = reg;
   const d = await datosHoras((reg ? reg.fecha : mes + '-01').slice(0, 7));
-  const fecha0 = reg ? reg.fecha : (mes === hoyISO().slice(0, 7) ? hoyISO() : mes + '-01');
+  const fechaCambio = params.get('fecha');
+  const fecha0 = reg ? reg.fecha : fechaCambio || (mes === hoyISO().slice(0, 7) ? hoyISO() : mes + '-01');
   const profeDe = (c) => d.profes.find((p) => p.id === c.profesora_id);
-  pintar(cabecera(id ? 'Editar cambio' : 'Falta o cambio', { volver, sub: 'Horas de las profesoras' }) + `<main class="cont"><form class="form tarjeta" id="frm">
+  pintar(cabecera(id ? 'Corregir falta o cambio' : 'Falta o cambio', { volver, sub: 'Horas de las profesoras' }) + `<main class="cont">
+  <div class="cambio-ya" id="ya" hidden></div><form class="form tarjeta" id="frm">
     <div class="campo"><label for="f_fecha">Día *</label><input id="f_fecha" type="date" value="${fecha0}" required></div>
     <div class="campo"><label for="f_clase">Clase *</label><select id="f_clase" required></select></div>
     <div class="campo"><label for="f_quien">¿Quién la da ese día? *</label><select id="f_quien" required></select>
@@ -2219,7 +2225,7 @@ async function formCambio(params) {
   </form>
   <div class="resumen-cambio" id="resumen"></div>
   <button class="btn pri" id="guardar">Guardar</button>
-  ${reg ? '<button class="btn peligro" id="borrar">Borrar este cambio</button>' : ''}</main>`, 'caja');
+  <button class="btn peligro" id="borrar" ${reg ? '' : 'hidden'}>Borrar este cambio</button></main>`, 'caja');
   const $f = document.getElementById('f_fecha'), $c = document.getElementById('f_clase'), $q = document.getElementById('f_quien'), $r = document.getElementById('resumen');
   const clasesDia = () => { const ds = $f.value ? diaISO(aFecha($f.value)) : 0; return d.clases.filter((c) => (c.clase_horarios || []).some((h) => h.dia_semana === ds)).sort((a, b) => ordenClase(a) - ordenClase(b)); };
   const pintarClases = (sel) => {
@@ -2232,7 +2238,7 @@ async function formCambio(params) {
     const otras = d.profes.filter((p) => p.activa && (!c || p.id !== c.profesora_id));
     $q.innerHTML = (otras.length ? `<optgroup label="Profesoras">${otras.map((p) => `<option value="p:${p.id}" ${sel === 'p:' + p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}</optgroup>` : '')
       + (d.equipo.length ? `<optgroup label="Resto del equipo">${d.equipo.map((e) => `<option value="e:${e.id}" ${sel === 'e:' + e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</optgroup>` : '')
-      + `<option value="nadie" ${sel === 'nadie' ? 'selected' : ''}>Nadie, se anula la clase</option>`;
+      + `<option value="nadie" ${sel === 'nadie' ? 'selected' : ''}>Nadie (festivo o clase anulada)</option>`;
     resumen();
   };
   const resumen = () => {
@@ -2241,10 +2247,20 @@ async function formCambio(params) {
     const p = profeDe(c), txt = $q.options[$q.selectedIndex] ? $q.options[$q.selectedIndex].text : '';
     $r.innerHTML = `${p ? `Se quita ${horasTxt(h)} a <b>${esc(p.nombre)}</b>` : 'Esta clase no tiene profesora'}${$q.value === 'nadie' ? ' y no se suma a nadie.' : ` y se suma ${horasTxt(h)} a <b>${esc(txt)}</b>.`}`;
   };
+  const quienDe = (r) => r.anulada ? 'nadie' : r.cubre_profesora_id ? 'p:' + r.cubre_profesora_id : 'e:' + r.cubre_perfil_id;
+  const nombreQuien = (r) => r.anulada ? 'nadie (anulada)' : ((r.cubre_profesora_id ? (d.profes.find((p) => p.id === r.cubre_profesora_id) || {}).nombre : (d.equipo.find((e) => e.id === r.cubre_perfil_id) || {}).nombre) || '¿?');
+  const $ya = document.getElementById('ya'), $bb = document.getElementById('borrar');
+  // Si ese día y esa clase ya tienen un cambio apuntado, se abre para corregirlo en vez de dar error
+  const buscarYa = () => {
+    const r = d.cambios.find((x) => x.fecha === $f.value && x.clase_id === $c.value) || original;
+    reg = r; $bb.hidden = !r; $ya.hidden = !r || r === original;
+    if (r) { $ya.innerHTML = `${ico('lapiz', 16)} <span>Este día ya está apuntado: la da <b>${esc(nombreQuien(r))}</b>. Cambia lo que haga falta y pulsa Guardar, o bórralo.</span>`; if ($q.querySelector(`option[value="${quienDe(r)}"]`)) $q.value = quienDe(r); document.getElementById('f_nota').value = r.nota || ''; resumen(); }
+  };
   pintarClases(reg && reg.clase_id);
-  pintarQuien(reg ? (reg.anulada ? 'nadie' : reg.cubre_profesora_id ? 'p:' + reg.cubre_profesora_id : 'e:' + reg.cubre_perfil_id) : null);
-  $f.onchange = () => { if ($f.value.slice(0, 7) !== d.dias[0].slice(0, 7)) { location.hash = `#/caja/cambio?mes=${$f.value.slice(0, 7)}${desdeInicio ? '&desde=inicio' : ''}`; return; } pintarClases(); pintarQuien(); };
-  $c.onchange = () => pintarQuien($q.value); $q.onchange = resumen;
+  pintarQuien(reg ? quienDe(reg) : null);
+  if (!id) buscarYa();
+  $f.onchange = () => { if ($f.value.slice(0, 7) !== d.dias[0].slice(0, 7)) { location.hash = `#/caja/cambio?mes=${$f.value.slice(0, 7)}&fecha=${$f.value}${desdeInicio ? '&desde=inicio' : ''}`; return; } pintarClases(); pintarQuien(); buscarYa(); };
+  $c.onchange = () => { pintarQuien($q.value); buscarYa(); }; $q.onchange = resumen;
   document.getElementById('guardar').onclick = async (ev) => {
     const c = d.clases.find((x) => x.id === $c.value); if (!c) return aviso('Elige una clase', true);
     const v = $q.value, datos = { fecha: $f.value, clase_id: c.id, falta_profesora_id: c.profesora_id || null, anulada: v === 'nadie',
@@ -2255,8 +2271,7 @@ async function formCambio(params) {
       aviso('Guardado'); location.hash = `#/horas?mes=${datos.fecha.slice(0, 7)}`;
     } catch (e) { ev.target.disabled = false; aviso(/duplicate key/i.test(e.message || '') ? 'Esa clase ya tiene un cambio apuntado ese día. Ábrelo desde la lista para cambiarlo.' : traducirError(e), true); }
   };
-  const bb = document.getElementById('borrar');
-  if (bb) bb.onclick = async () => { if (!confirm('¿Borrar este cambio? La clase vuelve a contar para su profesora.')) return;
+  $bb.onclick = async () => { if (!reg || !confirm('¿Borrar este cambio? La clase vuelve a contar para su profesora y a la otra persona se le quita la hora.')) return;
     try { await q(sb.from('clases_cambios').delete().eq('id', reg.id)); aviso('Borrado'); location.hash = volver; } catch (e) { aviso(traducirError(e), true); } };
 }
 async function formFestivo(params) {

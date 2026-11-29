@@ -1232,3 +1232,10 @@ span.tema-toque{cursor:default}
 .resta-amiga svg{flex:none;margin-top:1px;color:#5A3BC4}
 .amiga-neto{background:#F1ECFC}
 .amiga-neto span:nth-last-child(2),.amiga-neto b:last-child{font-weight:700;border-top:1px solid #DCD3F2;padding-top:6px;font-size:14px}
+
+/* Horas del mes: faltas y cambios que se pueden tocar para corregir */
+a.mov.mov-edit{text-decoration:none;color:inherit}
+.mov-lapiz{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(118,80,224,0.08);color:var(--morado3)}
+.cambio-ya{display:flex;gap:8px;align-items:flex-start;background:rgba(242,196,141,0.22);border:1px solid rgba(242,196,141,0.6);color:#3E3763;border-radius:16px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+.cambio-ya[hidden]{display:none}
+.cambio-ya svg{flex:none;margin-top:2px}
