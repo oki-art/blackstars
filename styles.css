@@ -615,8 +615,8 @@ body.navegando::before{content:'';position:fixed;top:0;left:0;right:0;height:3px
 .contab-candado{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#8F6A1C;background:#FBF3E4;border-radius:999px;padding:5px 12px;margin-bottom:4px}
 .bolsa.pagado{background:#E3F3EA;border-color:#BFE3CE;color:#1F8A5C}
 .bolsa.falta{background:#FCE9EB;border-color:#F3C5CA;color:#D12F3B}
-.tarifas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.tarifas button{min-height:52px;border-radius:14px;border:1px solid var(--borde);background:#fff;font-family:'Sora',sans-serif;font-weight:700;font-size:15px;color:var(--texto);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tarifas{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tarifas button{min-height:52px;border-radius:14px;border:1px solid var(--borde);background:#fff;font-family:'Sora',sans-serif;font-weight:700;font-size:13px;color:var(--texto);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 2px;white-space:nowrap}
 .tarifas button small{font-family:'DM Sans',sans-serif;font-weight:400;font-size:11px;color:var(--texto2)}
 .tarifas button.on{background:linear-gradient(135deg,var(--morado),var(--morado2));color:#fff;border-color:transparent}
 .tarifas button.on small{color:#E7E0FA}
