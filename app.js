@@ -1397,7 +1397,7 @@ async function leerCaja(filtrar) {
 // Apartados de la caja: de dónde viene cada ingreso y en qué se va cada gasto
 const APARTADOS = {
   ingreso: [['mensualidad', 'Mensualidad'], ['evento', 'Evento'], ['ventas', 'Ventas sueltas (antiguas)'], ['escuela_amiga', 'Escuela amiga'], ['otro', 'Otro ingreso']],
-  gasto: [['limpieza', 'Limpieza'], ['papeleria', 'Papelería'], ['decoracion', 'Decoración'], ['material', 'Material y vestuario'], ['local', 'Local (alquiler, luz, agua)'], ['evento', 'Evento'], ['cambio', 'Cambio (se devuelve)'], ['equipo', 'Pago al equipo'], ['otro', 'Otro gasto']]
+  gasto: [['limpieza', 'Limpieza'], ['papeleria', 'Papelería'], ['decoracion', 'Decoración'], ['material', 'Material y vestuario'], ['local', 'Local (alquiler, luz, agua)'], ['evento', 'Evento'], ['cambio', 'Cambio (se devuelve)'], ['equipo', 'Pago al equipo'], ['escuela_amiga', 'Escuela amiga'], ['otro', 'Otro gasto']]
 };
 // Los movimientos antiguos no tienen apartado: se deduce (con clase = mensualidad; con escuela = escuela amiga)
 const apartadoDe = (x) => x.apartado || (x.escuela_amiga_id ? 'escuela_amiga' : x.tipo === 'ingreso' && x.clase_id ? 'mensualidad' : 'otro');
@@ -1416,6 +1416,8 @@ function bolsasCaja(movs) {
   return `<div class="bolsas">${bolsa('efectivo', '💶', 'Efectivo', b.efectivo)}${bolsa('banco', '🏦', 'Banco', b.banco)}</div>`;
 }
 // Ingresos en tres montones: mensualidades (cuotas de clase), eventos (actuaciones, festivales, camisetas…) y extras (escuela amiga, otros)
+// Gasto de escuela amiga: se resta de lo que nos paga esa escuela (va en su cajón, no en Gastos)
+const esGastoAmiga = (x) => x.tipo === 'gasto' && apartadoDe(x) === 'escuela_amiga';
 const grupoIngreso = (x) => { const a = apartadoDe(x); return a === 'mensualidad' ? 'mensualidad' : a === 'evento' || a === 'ventas' ? 'eventos' : a === 'escuela_amiga' ? 'amiga' : 'extras'; };
 // Las tres tarjetas de arriba son también el filtro: Ingresos (solo ingresos), Gastos (solo gastos), Balance (todo)
 const TIPOS_CAJA = ['ingreso', 'gasto', 'todo'];
@@ -1627,7 +1629,7 @@ function cajaMes(movs, t, s, ins, { conFecha = true, volver, pendientes = [], ca
     const men = ing.filter((x) => grupoIngreso(x) === 'mensualidad'), sueltas = men.filter((x) => !esCuota(x));
     return `<div class="lista">${cajaMensualidad(men, ins, volver)}${sueltas.length ? `<div class="seccion">Otras mensualidades</div>${cajaPorClase(sueltas, { conFecha, volver })}` : ''}</div>`;
   }
-  if (t === 'ingreso' && s === 'amiga') return `<div class="lista">${cajaAmiga(ing.filter((x) => grupoIngreso(x) === 'amiga'), amiga, { conFecha, volver })}</div>`;
+  if (t === 'ingreso' && s === 'amiga') return `<div class="lista">${cajaAmiga(ing.filter((x) => grupoIngreso(x) === 'amiga'), amiga, { conFecha, volver, gastos: gas.filter((x) => esGastoAmiga(x) && !esPilatesMov(x)) })}</div>`;
   if (t === 'ingreso' && s === 'eventos') return `<div class="lista">${cajaVentas(ing.filter((x) => grupoIngreso(x) === 'eventos'), pendientes, { conFecha, volver })}${puedeEditar('eventos') ? `<a class="btn pri" href="#/evento/nuevo?venta=1">${ico('mas')} Nueva venta o evento</a>` : ''}</div>`;
   if (t === 'ingreso') {
     const [mt, et, xt, at] = ['mensualidad', 'eventos', 'extras', 'amiga'].map((g) => ing.filter((x) => grupoIngreso(x) === g));
@@ -1639,31 +1641,36 @@ function cajaMes(movs, t, s, ins, { conFecha = true, volver, pendientes = [], ca
   if (t === 'gasto') return `<div class="lista">${totalCaja('gasto', 'Total gastos', `${gas.length} gasto${gas.length === 1 ? '' : 's'}`, lineaBolsas(gas, 1), o)}${gas.length ? cajaPorClase(gas, { conFecha, volver }) : vacio('Sin gastos este mes.')}</div>`;
   // Balance: todo junto
   const cont = gen.filter(esContab), [, co] = sumaCaja(cont), [gi, go] = sumaCaja(gen), [pi, po] = sumaCaja(pil), neto = (v) => (v < 0 ? '−' : '+') + eur(Math.abs(v));
+  const amiG = gen.filter((x) => esGastoAmiga(x) && !esContab(x)), [, ag] = sumaCaja(amiG), ai = suma(ami);
   return `<div class="lista">${totalCaja('balance', 'Balance del mes', c === 'todo' ? `General ${eur(gi - go)} · Pilates ${eur(pi - po)}` : `Ingresos ${eur(i)} · Gastos ${eur(o)}`, fuera ? `Cambio fuera: ${eur(fuera)} (no cuenta)` : '', i - o)}${bolsasCaja(movs)}
-    <div class="tarjeta reservas">${filaResumen('Mensualidades', [faltanMens(men, ins), lineaBolsas(men)].filter(Boolean).join(' · '), '+' + eur(suma(men)), ir('ingreso', 'mensualidad'))}${c === 'todo' ? filaResumen(`Pilates${candadoCaja}`, `Cobros ${eur(pi)} · gastos ${eur(po)}`, neto(pi - po), base.replace('c=todo', 'c=pilates'), pi - po < 0 ? 'out' : 'in') : ''}${ami.length ? filaResumen('Escuela amiga', ['Lo que nos pagan', lineaBolsas(ami)].filter(Boolean).join(' · '), '+' + eur(suma(ami)), ir('ingreso', 'amiga')) : ''}${filaResumen('Eventos', lineaBolsas(evs), '+' + eur(suma(evs)), ir('ingreso', 'eventos'))}${filaResumen('Extras', ['Otros ingresos', lineaBolsas(ext)].filter(Boolean).join(' · '), '+' + eur(suma(ext)), ir('ingreso', 'total'))}${cont.length || veContab() ? filaResumen(`Contabilidad${candadoCaja}`, ['Pagos al equipo y compras', lineaBolsas(cont, 1)].filter(Boolean).join(' · '), '−' + eur(co), `#/contabilidad?mes=${(base.match(/mes=([\d-]+)/) || [0, hoyISO().slice(0, 7)])[1]}`, 'out') : ''}${filaResumen('Gastos', [c === 'todo' ? 'Caja general' : '', lineaBolsas(gen.filter((x) => x.tipo === 'gasto' && !esContab(x)), 1)].filter(Boolean).join(' · ') || 'Limpieza, papelería, decoración…', '−' + eur(go - co), c === 'todo' ? `${base.replace('c=todo', 'c=general')}&t=gasto&s=extras` : ir('gasto', 'extras'), 'out')}${fuera ? filaResumen('Cambio fuera', 'Se repone a fin de mes', eur(fuera), ir('gasto', 'cambio'), '') : ''}</div></div>`;
+    <div class="tarjeta reservas">${filaResumen('Mensualidades', [faltanMens(men, ins), lineaBolsas(men)].filter(Boolean).join(' · '), '+' + eur(suma(men)), ir('ingreso', 'mensualidad'))}${c === 'todo' ? filaResumen(`Pilates${candadoCaja}`, `Cobros ${eur(pi)} · gastos ${eur(po)}`, neto(pi - po), base.replace('c=todo', 'c=pilates'), pi - po < 0 ? 'out' : 'in') : ''}${ami.length || amiG.length ? filaResumen('Escuela amiga', amiG.length ? `Nos pagan ${eur(ai)} · gastos ${eur(ag)}` : ['Lo que nos pagan', lineaBolsas(ami)].filter(Boolean).join(' · '), neto(ai - ag), ir('ingreso', 'amiga'), ai - ag < 0 ? 'out' : 'in') : ''}${filaResumen('Eventos', lineaBolsas(evs), '+' + eur(suma(evs)), ir('ingreso', 'eventos'))}${filaResumen('Extras', ['Otros ingresos', lineaBolsas(ext)].filter(Boolean).join(' · '), '+' + eur(suma(ext)), ir('ingreso', 'total'))}${cont.length || veContab() ? filaResumen(`Contabilidad${candadoCaja}`, ['Pagos al equipo y compras', lineaBolsas(cont, 1)].filter(Boolean).join(' · '), '−' + eur(co), `#/contabilidad?mes=${(base.match(/mes=([\d-]+)/) || [0, hoyISO().slice(0, 7)])[1]}`, 'out') : ''}${filaResumen('Gastos', [c === 'todo' ? 'Caja general' : '', lineaBolsas(gen.filter((x) => x.tipo === 'gasto' && !esContab(x) && !amiG.includes(x)), 1)].filter(Boolean).join(' · ') || 'Limpieza, papelería, decoración…', '−' + eur(go - co - ag), c === 'todo' ? `${base.replace('c=todo', 'c=general')}&t=gasto&s=extras` : ir('gasto', 'extras'), 'out')}${fuera ? filaResumen('Cambio fuera', 'Se repone a fin de mes', eur(fuera), ir('gasto', 'cambio'), '') : ''}</div></div>`;
 }
 // Cajón Escuela amiga: una tarjeta por escuela con lo que nos ha pagado; si lleva lista, cada alumna con su cuota
 // (mes completo o medio mes) o pendiente, el total de alumnas y lo cobrado a todas. La lista solo la ve quien ve la contabilidad.
-function cajaAmiga(movs, info, { conFecha, volver }) {
+function cajaAmiga(movs, info, { conFecha, volver, gastos = [] }) {
   const { pagos = [], clases = [], escuelas = [] } = info || {};
-  const ids = [...new Set([...movs.map((x) => x.escuela_amiga_id), ...pagos.map((p) => p.persona.slice(2))].filter(Boolean))];
+  const ids = [...new Set([...movs.map((x) => x.escuela_amiga_id), ...gastos.map((x) => x.escuela_amiga_id), ...pagos.map((p) => p.persona.slice(2))].filter(Boolean))];
   const nombreDe = (id) => { const cl = clases.filter((c) => c.escuela_amiga_id === id && c.activa), e = escuelas.find((x) => x.id === id);
     return cl.length === 1 ? cl[0].nombre : e ? e.nombre : (movs.find((x) => x.escuela_amiga_id === id && x.escuelas_amigas) || { escuelas_amigas: { nombre: 'Escuela amiga' } }).escuelas_amigas.nombre; };
-  const total = suma0(movs);
+  const tg = sumaCaja(gastos)[1], total = suma0(movs) - tg;
   const tarjetas = ids.map((id) => {
-    const l = movs.filter((x) => x.escuela_amiga_id === id), p = pagos.find((x) => x.persona === 'a:' + id), e = escuelas.find((x) => x.id === id) || {};
+    const l = movs.filter((x) => x.escuela_amiga_id === id), g = gastos.filter((x) => x.escuela_amiga_id === id), sg = sumaCaja(g)[1], p = pagos.find((x) => x.persona === 'a:' + id), e = escuelas.find((x) => x.id === id) || {};
     const det = (p && p.detalle) || [], pag = det.filter((x) => x.pagado), cobradoAl = redondeo(pag.reduce((a, x) => a + +x.importe, 0)), nuestro = suma0(l);
-    const sub = det.length ? `${det.length} alumnas · ${pag.length} pagadas · cobrado a alumnas ${eur(cobradoAl)}` : `${l.length} cobro${l.length === 1 ? '' : 's'}`;
+    const sub = (det.length ? `${det.length} alumnas · ${pag.length} pagadas · cobrado a alumnas ${eur(cobradoAl)}` : `${l.length} cobro${l.length === 1 ? '' : 's'}`) + (g.length ? ` · ${g.length} gasto${g.length === 1 ? '' : 's'}` : '');
+    // Lo que nos paga menos los gastos que se le restan = lo que nos queda
+    const resta = g.length ? `<div class="amiga-mov">Gastos que se restan</div>${g.map((x) => movCaja(x, { conFecha, volver })).join('')}
+      <div class="amiga-pie amiga-neto"><span>Nos paga</span><b>${eur(nuestro)}</b><span>Gastos que se restan</span><b class="out">−${eur(sg)}</b><span>Nos queda</span><b class="${nuestro - sg < 0 ? 'out' : 'in'}">${eur(nuestro - sg)}</b></div>` : '';
+    const anadir = puedeEditar('caja') ? `<a class="mp-nueva" href="#/caja/nuevo?tipo=gasto&apartado=escuela_amiga&escuela=${id}&volver=${encodeURIComponent(volver || '#/caja')}">${ico('mas', 18)} Apuntar un gasto que se resta</a>` : '';
     const filas = det.slice().sort((a, b) => (b.pagado - a.pagado) || a.nombre.localeCompare(b.nombre, 'es')).map((x) => `<div class="mov ${x.pagado ? '' : 'falta'}"><span class="mov-tipo ${x.pagado ? 'bg-in' : ''}"></span>
       <span class="txt"><span class="tit">${esc(x.nombre)}</span><span class="det">${x.tipo === 'medio' ? 'Medio mes' : 'Mes completo'}${x.telefono ? ' · ' + esc(x.telefono) : ''}</span></span><b class="${x.pagado ? 'in' : ''}">${x.pagado ? eur(x.importe) : 'Pendiente'}</b></div>`).join('');
     const pie = det.length ? `<div class="amiga-pie"><span>Cobrado a ${pag.length} de ${det.length} alumnas</span><b>${eur(cobradoAl)}</b>
         <span>Para Blackstars · ${pctTxt(e.porcentaje_nuestro)}</span><b class="in">${eur(redondeo(cobradoAl * (+e.porcentaje_nuestro || 0) / 100))}</b>
         <span>Para la escuela amiga</span><b>${eur(redondeo(cobradoAl - cobradoAl * (+e.porcentaje_nuestro || 0) / 100))}</b></div>` : '';
     return `<details class="caja-clase externa"><summary class="cc-cab"><span><h3>${esc(nombreDe(id))}</h3><small>${sub}</small></span>
-      <span class="cc-tot">${nuestro ? `<b class="in">+${eur(nuestro)}</b>` : '<b class="gris">Sin cobrar</b>'}</span><span class="cc-flecha">${ico('sig', 20)}</span></summary>
-      <div class="cc-movs">${filas}${pie}${l.length ? `<div class="amiga-mov">Entrada en caja</div>${l.map((x) => movCaja(x, { conFecha, volver })).join('')}` : ''}</div></details>`;
+      <span class="cc-tot">${nuestro || sg ? `<b class="${nuestro - sg < 0 ? 'out' : 'in'}">${nuestro - sg < 0 ? '−' : '+'}${eur(Math.abs(nuestro - sg))}</b>` : '<b class="gris">Sin cobrar</b>'}</span><span class="cc-flecha">${ico('sig', 20)}</span></summary>
+      <div class="cc-movs">${filas}${pie}${l.length ? `<div class="amiga-mov">Entrada en caja</div>${l.map((x) => movCaja(x, { conFecha, volver })).join('')}` : ''}${resta}${anadir}</div></details>`;
   }).join('');
-  return totalCaja('solo', 'Escuela amiga', 'Lo que nos pagan las escuelas amigas', lineaBolsas(movs), total) + (tarjetas || vacio('Este mes no hay cobros de escuela amiga.'));
+  return totalCaja('solo', 'Escuela amiga', tg ? `Nos pagan ${eur(suma0(movs))} · gastos −${eur(tg)}` : 'Lo que nos pagan las escuelas amigas', tg ? 'Lo que nos queda' : lineaBolsas(movs), total) + (tarjetas || vacio('Este mes no hay cobros de escuela amiga.'));
 }
 // Caja de Pilates: lo cobrado en sus clases y sus gastos, sin nada de la caja general
 function cajaMesPilates(movs, t, ins, { conFecha = true, volver, base }) {
@@ -2304,6 +2311,7 @@ async function formCaja(params, id = null) {
     ...(alumnas.length && !id ? [{ k: '_cupon', tipo: 'html', html: '<div id="cupon-caja" class="obj-cupon" hidden></div>', solo: ['mensualidad'] }] : []),
     ...(eventos.length ? [{ k: 'evento_id', label: 'Evento', tipo: 'select', opciones: eventos, solo: ['evento'] }] : []),
     ...(escuelas.length ? [{ k: 'escuela_amiga_id', label: 'Escuela amiga', tipo: 'select', opciones: escuelas, solo: ['escuela_amiga'] }] : []),
+    { k: '_resta', tipo: 'html', html: `<div class="ayuda resta-amiga" id="resta-amiga" hidden>${ico('escuela', 16)} Este gasto se resta de lo que nos paga la escuela amiga este mes. Lo verás en Caja › Ingresos › Amiga.</div>`, solo: ['escuela_amiga'] },
     { k: 'concepto', label: 'Concepto', ph: 'Lo que quieras apuntar' },
     { k: 'importe', label: 'Importe (€)', tipo: 'dinero', req: true },
     { k: '_pago', tipo: 'html', html: `<div class="campo"><label>¿Cómo se ha pagado?</label><div class="pago-btns" id="pago">${METODOS.map(([k, t]) => `<button type="button" data-pago="${k}">${t}<small>${k === 'efectivo' ? 'de la caja' : 'banco'}</small></button>`).join('')}</div><div class="ayuda pago-aviso" id="pago-aviso"></div></div>` }
@@ -2345,7 +2353,8 @@ async function formCaja(params, id = null) {
     if (!opciones.some(([k]) => k === apartado)) apartado = opciones[0][0];
     document.getElementById('apartados').innerHTML = opciones.map(([k, t]) => `<button type="button" data-ap="${k}" class="${k === apartado ? 'on' : ''}">${t}</button>`).join('');
     $app.querySelectorAll('[data-solo]').forEach((d) => { d.hidden = !d.dataset.solo.split(' ').includes(apartado); });
-    document.getElementById('f_concepto').placeholder = PH[apartado] || '';
+    document.getElementById('f_concepto').placeholder = tipo === 'gasto' && apartado === 'escuela_amiga' ? 'Material de su clase, luz…' : PH[apartado] || '';
+    const ra = document.getElementById('resta-amiga'); if (ra) ra.hidden = !(tipo === 'gasto' && apartado === 'escuela_amiga');
     // Las mensualidades se cobran siempre en efectivo: no se pregunta cómo ha pagado (salvo un cobro antiguo hecho de otra forma)
     const pg = document.getElementById('pago'); if (pg) pg.closest('.campo').hidden = soloEfectivo();
     mirarCupon();
@@ -2371,10 +2380,11 @@ async function formCaja(params, id = null) {
     ev.preventDefault();
     const datos = Object.assign(leerForm(form, campos), { tipo, apartado });
     campos.filter((c) => c.solo && !c.solo.includes(apartado)).forEach((c) => { datos[c.k] = null; });
-    delete datos._cupon; delete datos._pago; datos.metodo = soloEfectivo() ? 'efectivo' : metodo;
+    delete datos._cupon; delete datos._pago; delete datos._resta; datos.metodo = soloEfectivo() ? 'efectivo' : metodo;
     const conCupon = cupon && !id && apartado === 'mensualidad' && datos.alumna_id === cupon.alumna;
     if (!(datos.importe > 0)) { aviso('El importe tiene que ser mayor que 0', true); return; }
     if (apartado === 'evento' && !datos.evento_id) { aviso('Elige el evento', true); return; }
+    if (apartado === 'escuela_amiga' && tipo === 'gasto' && !datos.escuela_amiga_id) { aviso('Elige la escuela amiga', true); return; }
     // Sin la 026 no existe la columna: solo se manda cuando hace falta
     if (caja === 'pilates' || (reg && 'pilates' in reg)) datos.pilates = caja === 'pilates';
     if (contab) datos.contabilidad = true;
