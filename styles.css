@@ -1224,3 +1224,6 @@ span.tema-toque{cursor:default}
 .so-autoriz{display:flex;flex-direction:column;gap:6px}
 .so-autoriz b{display:flex;align-items:center;gap:6px;color:var(--ingreso);font-size:14px}
 .so-cerrar:disabled{background:#CFCBDA;cursor:default}
+.so-falta-evento{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:var(--radio);background:linear-gradient(135deg,var(--morado),var(--morado2));color:#fff;box-shadow:0 10px 24px rgba(90,59,196,.3)}
+.so-falta-evento b{display:flex;align-items:center;gap:8px;font-family:'Sora',sans-serif;font-size:15px}
+.so-falta-evento span{font-size:13px;opacity:.92}
