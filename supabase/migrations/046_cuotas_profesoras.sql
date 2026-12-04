@@ -1,7 +1,7 @@
 -- 046 · Cuotas profesoras: acceso directo en el Inicio con el precio por hora según las alumnas de la clase.
 -- Los tramos van escritos en la app (no hay tabla nueva). Solo se añade el permiso "cuotas" a la lista de módulos.
 -- Raúl (administración) siempre lo ve. A cada persona se le da o quita en Equipo y permisos (ojo de "Cuotas profesoras").
--- De partida se da a las profesoras CON usuario que llevan las clases Comercial, Stardance/Stardan y Midan. Adela no: se lo da Raúl.
+-- De partida se da a Silvia, Ana y Conchy (las que tienen usuario). Adela no: se lo da Raúl.
 -- No toca ni borra datos. Se puede pegar más de una vez.
 
 alter table public.permisos drop constraint if exists permisos_modulo_check;
@@ -10,14 +10,15 @@ alter table public.permisos add constraint permisos_modulo_check check (modulo i
   'eventos','formularios','escuelas_amigas','logros','iniciativas','documentos','pilates','contabilidad','limpieza','limpieza_informe','agenda',
   'sorteos','sorteos_sortear','cuotas'));
 
--- Profesoras de Comercial, Stardance y Midan (las que ya tienen usuario): ver cuotas.
+-- Silvia Cáceres (Comercial), Ana Lobato y Conchy Mendo: ver cuotas (por su ficha de profesora o por el nombre de su usuario).
 insert into public.permisos (perfil_id, modulo, puede_ver, puede_escribir, solo_propias)
-select distinct pr.perfil_id, 'cuotas', true, false, true
-from public.clases c
-join public.profesoras pr on pr.id = c.profesora_id
-where pr.perfil_id is not null
-  and c.activa is distinct from false
-  and (c.nombre ilike '%comercial%' or c.nombre ilike '%stard%' or c.nombre ilike '%midan%')
+select distinct x.id, 'cuotas', true, false, true
+from (
+  select pr.perfil_id as id, pr.nombre from public.profesoras pr where pr.perfil_id is not null
+  union all
+  select pe.id, pe.nombre from public.perfiles pe where pe.rol <> 'admin' and pe.borrado_en is null
+) x
+where x.nombre ilike '%silvia%' or x.nombre ilike '%ana lobato%' or x.nombre ilike '%conchy%' or x.nombre ilike '%conchi%' or x.nombre ilike '%mendo%'
 on conflict (perfil_id, modulo) do update set puede_ver = true;
 
 notify pgrst, 'reload schema';
