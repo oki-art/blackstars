@@ -18,7 +18,7 @@ from (
   union all
   select pe.id, pe.nombre from public.perfiles pe where pe.rol <> 'admin' and pe.borrado_en is null
 ) x
-where x.nombre ilike '%silvia%' or x.nombre ilike '%ana lobato%' or x.nombre ilike '%conchy%' or x.nombre ilike '%conchi%' or x.nombre ilike '%mendo%'
+where x.nombre ilike '%silvia%' or x.nombre ilike '%lobato%' or x.nombre ~* '^ana( |$)' or x.nombre ilike '%conchy%' or x.nombre ilike '%conchi%' or x.nombre ilike '%mendo%'
 on conflict (perfil_id, modulo) do update set puede_ver = true;
 
 notify pgrst, 'reload schema';
