@@ -49,7 +49,7 @@ const MODULOS = [
   ['alumnas', 'Alumnas'], ['profesoras', 'Profesoras'], ['clases', 'Clases'],
   ['inscripciones', 'Inscripciones'], ['incidencias', 'Incidencias'], ['normas', 'Normas'],
   ['caja', 'Caja'], ['eventos', 'Eventos'], ['formularios', 'Formularios'],
-  ['escuelas_amigas', 'Escuelas amigas'], ['logros', 'Logros'], ['iniciativas', 'Iniciativas'], ['documentos', 'Documentos'], ['pilates', 'Pilates (clase privada)'], ['contabilidad', 'Contabilidad (pagos al equipo)'], ['limpieza', 'Limpieza (lista e inventario)'], ['limpieza_informe', 'Limpieza: recibir el informe'], ['agenda', 'Agenda (temas importantes)'], ['sorteos', 'Sorteo de entradas: apuntar'], ['sorteos_sortear', 'Sorteo de entradas: cerrar y sortear']
+  ['escuelas_amigas', 'Escuelas amigas'], ['logros', 'Logros'], ['iniciativas', 'Iniciativas'], ['documentos', 'Documentos'], ['pilates', 'Pilates (clase privada)'], ['contabilidad', 'Contabilidad (pagos al equipo)'], ['limpieza', 'Limpieza (lista e inventario)'], ['limpieza_informe', 'Limpieza: recibir el informe'], ['agenda', 'Agenda (temas importantes)'], ['sorteos', 'Sorteo de entradas: apuntar'], ['sorteos_sortear', 'Sorteo de entradas: cerrar y sortear'], ['cuotas', 'Cuotas profesoras (precio por hora)']
 ];
 const DIAS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const DIAS_C = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -489,6 +489,8 @@ async function pantallaInicio(vista = null) {
   // Bajas o sustitución de profesoras: atajo al formulario "Falta o cambio" (Horas del mes), solo administración y quien tenga Contabilidad (Adela); María no
   const tarjetaFaltas = !vista && puedeEditar('caja') && (S.admin || puedeVer('contabilidad')) ? `<div class="mini-lista mini-faltas"><div class="mf-cab"><span class="ico-caja">${ico('profe', 22)}</span><span class="ml-t"><b>Bajas o sustitución de profesoras</b><span>Quién falta, quién la cubre y sus horas</span></span></div>
     <div class="mf-bot"><a href="#/caja/cambio?desde=inicio">${ico('mas', 16)} Apuntar falta o cambio</a><a href="#/horas?desde=inicio">${ico('reloj', 16)} Horas de las profesoras</a></div></div>` : '';
+  // Cuotas profesoras: precio por hora según las alumnas de la clase. Solo quien tenga el permiso (Raúl elige qué profesoras)
+  const tarjetaCuotas = ver('cuotas') ? `<${vista ? 'span' : 'a href="#/cuotas?desde=inicio"'} class="mini-lista mini-cuotas"><span class="ico-caja">${ico('euro', 22)}</span><span class="ml-t"><b>Cuotas profesoras</b><span>Lo que se cobra por hora según alumnas</span></span>${ico('sig', 18)}</${vista ? 'span' : 'a'}>` : '';
   const soloPil = !vista && !puedeVer('caja') && veCajaPilates();
   const tarjetaCaja = (vista ? ver('caja') : veAlgunaCaja()) ? `<a class="mini-caja" href="#/caja"><span class="ico-caja">${ico('caja', 22)}</span><b>${soloPil ? 'Caja de Pilates' : 'Caja'}</b><span>${soloPil ? 'Cobros y gastos' : 'Ingresos y gastos'}</span></a>` : '';
   const accesos = (profesora ? [
@@ -519,6 +521,7 @@ async function pantallaInicio(vista = null) {
     ${bloqueClases}
     ${barraLogros}
     ${tarjetaLista}
+    ${tarjetaCuotas}
     ${tarjetaFaltas}
     <div class="minis">${tarjetaCaja}${tarjetaEstrellas}${tarjetaDocs}</div>
     ${accesos.length ? `<div class="seccion">Accesos rápidos</div><div class="accesos">${accesos.map((x) => `<a class="acceso${x[0] === 'agenda' ? ' acc-agenda' : ''}" href="${x[1]}"><span class="ico">${ico(x[2])}</span><b>${x[3]}</b><span>${x[4]}</span>${x[0] === 'agenda' && nAgenda ? `<span class="nv-n">${nAgenda}</span>` : ''}</a>`).join('')}</div>` : ''}
@@ -605,14 +608,14 @@ async function salirVerComo() {
 // "Solo lo suyo" en Iniciativas no hace a nadie profesora: recepción propone ideas y ve las suyas
 // Papel que se enseña en la insignia: Profesora, Gestión (casi todo editable, o recepción con la caja abierta) o Equipo
 const papel = (per) => esProfesora(per) ? 'Profesora'
-  : MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear'].includes(m)).every(([m]) => per[m] && per[m].puede_escribir) ? 'Gestión'
+  : MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas'].includes(m)).every(([m]) => per[m] && per[m].puede_escribir) ? 'Gestión'
   : per.caja && per.caja.puede_escribir ? 'Gestión' : 'Equipo';
 const esProfesora = (permisos) => Object.entries(permisos).some(([m, p]) => p && p.solo_propias && m !== 'iniciativas');
 const PLANTILLAS = {
   profesora: { nombre: 'Profesora', solo: true, mods: PERMISOS_PROFE },
   caja: { nombre: 'Caja y recepción', solo: false, soloEn: ['iniciativas'], mods: { caja: 2, alumnas: 2, inscripciones: 2, clases: 1, formularios: 1, normas: 1, eventos: 1, iniciativas: 2 } },
   // Documentos, Pilates, Contabilidad y Limpieza no van en ninguna plantilla: solo los da la administración a mano
-  gestion: { nombre: 'Gestión', solo: false, mods: Object.fromEntries(MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear'].includes(m)).map(([m]) => [m, 2])) }
+  gestion: { nombre: 'Gestión', solo: false, mods: Object.fromEntries(MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas'].includes(m)).map(([m]) => [m, 2])) }
 };
 const filasPlantilla = (t, perfil_id) => Object.entries(t.mods).map(([m, n]) => ({ ...(perfil_id ? { perfil_id } : {}), modulo: m, puede_ver: true, puede_escribir: n > 1, solo_propias: t.solo || (t.soloEn || []).includes(m) }));
 function resumenPersona(p, filas) {
@@ -700,11 +703,46 @@ async function formAcceso(params) {
   };
 }
 
+/* ---------- cuotas profesoras ---------- */
+// Tramos de precio por hora según las alumnas de la clase (nota de Raúl, diciembre 2026)
+const CUOTAS = [
+  { de: 6, a: 9, eur: 8 },
+  { de: 10, a: 10, eur: 10 },
+  { de: 11, a: 14, eur: 12 },
+  { de: 15, a: null, eur: 15 }
+];
+async function pantallaCuotas(params) {
+  if (!puedeVer('cuotas')) return sinPermiso();
+  const volver = params && params.get('desde') === 'inicio' ? '#/inicio' : volverDe('cuotas');
+  const max = CUOTAS[CUOTAS.length - 1].eur;
+  const tramo = (t) => t.a == null ? `${t.de} alumnas o más` : t.a === t.de ? `${t.de} alumnas` : `De ${t.de} a ${t.a} alumnas`;
+  // La administración ve quién tiene el acceso (se cambia en Equipo y permisos)
+  let quien = '';
+  if (S.admin) {
+    const filas = await intentar(() => q(sb.from('permisos').select('perfil_id').eq('modulo', 'cuotas').eq('puede_ver', true))) || [];
+    const ids = filas.map((f) => f.perfil_id);
+    const ps = ids.length ? await intentar(() => q(sb.from('perfiles').select('id,nombre').in('id', ids).order('nombre'))) || [] : [];
+    quien = `<div class="seccion">Quién lo ve</div>
+    <div class="tarjeta cu-quien"><p class="cu-pie" style="margin:0 0 10px">Tú siempre. Además:</p>
+      ${ps.length ? `<div class="cu-chips">${ps.map((p) => `<a class="chip mor" href="#/permisos?p=${p.id}">${esc(p.nombre)}</a>`).join('')}</div>` : '<p class="cu-pie" style="margin:0">Nadie más todavía.</p>'}
+      <a class="btn sec ancho" href="#/equipo" style="margin-top:12px">${ico('alumnas', 18)} Dar o quitar en Equipo y permisos</a>
+      <p class="cu-pie" style="margin:8px 0 0">En la ficha de cada persona, enciende el ojo de "Cuotas profesoras".</p></div>`;
+  }
+  pintar(cabecera('Cuotas profesoras', { volver }) + `<main class="cont">
+    <div class="cu-hero"><span class="cu-k">${ico('euro', 16)} Nuevas cuotas</span><h2>Lo que se cobra por hora según las alumnas de la clase</h2></div>
+    <div class="cu-lista">${CUOTAS.map((t, i) => `<div class="cu-fila n${i + 1}">
+      <span class="cu-izq"><span class="cu-num">${t.a == null ? `${t.de}+` : t.a === t.de ? t.de : `${t.de}–${t.a}`}</span><span class="cu-txt"><b>${tramo(t)}</b><span class="cu-barra"><i style="width:${Math.round(t.eur / max * 100)}%"></i></span></span></span>
+      <span class="cu-eur"><b>${t.eur} €</b><small>/ hora</small></span></div>`).join('')}</div>
+    <p class="cu-pie">Cuentan las alumnas apuntadas a la clase.</p>
+    ${quien}
+  </main>`, 'inicio');
+}
+
 /* ---------- más ---------- */
 // Recepción y gestión tienen todo en los accesos del Inicio: en Más solo queda su ficha y la contraseña
-const EN_INICIO = ['*', 'agenda', 'sorteos', 'limpieza', 'logros', 'eventos', 'profesoras', 'incidencias', 'inscripciones', 'formularios', 'escuelas_amigas'];
+const EN_INICIO = ['*', 'cuotas', 'agenda', 'sorteos', 'limpieza', 'logros', 'eventos', 'profesoras', 'incidencias', 'inscripciones', 'formularios', 'escuelas_amigas'];
 // Las profesoras tienen Documentos, Logros, Eventos e Incidencias en el Inicio; Inscripciones no lo ven
-const EN_INICIO_PROFE = ['*', 'logros', 'eventos', 'incidencias', 'inscripciones'];
+const EN_INICIO_PROFE = ['*', 'cuotas', 'logros', 'eventos', 'incidencias', 'inscripciones'];
 // La administración también: en Más solo su ficha, Ver como profesora, Equipo y permisos y la contraseña
 const enMas = (m) => !(!S.admin && esProfesora(S.permisos) ? EN_INICIO_PROFE : EN_INICIO).includes(m);
 const volverDe = (m) => enMas(m) ? '#/mas' : '#/inicio';
@@ -5867,6 +5905,7 @@ async function router() {
       case 'limpieza': return await pantallaLimpieza(params);
       case 'sorteos': return p[1] ? await formSorteo(p[1] === 'nuevo' ? null : p[1]) : await pantallaSorteos();
       case 'sorteo': return p[2] === 'apuntar' ? await formApuntarSorteo(p[1], params) : await pantallaSorteo(p[1], params);
+      case 'cuotas': return await pantallaCuotas(params);
       case 'agenda': return p[1] ? await formTemaAgenda(p[1] === 'nuevo' ? null : p[1]) : await pantallaAgenda(params);
       case 'logros':
         if (p[1] === 'reto') return await formReto(params);

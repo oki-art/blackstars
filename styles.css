@@ -1239,3 +1239,25 @@ a.mov.mov-edit{text-decoration:none;color:inherit}
 .cambio-ya{display:flex;gap:8px;align-items:flex-start;background:rgba(242,196,141,0.22);border:1px solid rgba(242,196,141,0.6);color:#3E3763;border-radius:16px;padding:12px 14px;font-size:14px;margin-bottom:12px}
 .cambio-ya[hidden]{display:none}
 .cambio-ya svg{flex:none;margin-top:2px}
+
+/* Cuotas profesoras: tarjeta del Inicio y pantalla de tramos (morado oscuro elegante) */
+.mini-cuotas{background:linear-gradient(135deg,#ECE6FB,#DCD2F7);color:#3E3763;box-shadow:0 10px 22px rgba(90,59,196,0.16)}
+.cu-hero{border-radius:22px;padding:20px 18px;background:linear-gradient(140deg,#3E3763 0%,#5A3BC4 100%);color:#fff;box-shadow:0 14px 30px rgba(62,55,99,0.28)}
+.cu-hero .cu-k{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.16)}
+.cu-hero h2{font-family:'Sora',sans-serif;font-size:20px;line-height:1.25;margin:12px 0 0;color:#fff}
+.cu-lista{display:flex;flex-direction:column;gap:10px}
+.cu-fila{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:18px;background:#fff;border:1px solid rgba(118,80,224,0.12);box-shadow:0 8px 20px rgba(90,59,196,0.08)}
+.cu-izq{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.cu-num{flex:none;min-width:56px;height:48px;padding:0 8px;border-radius:14px;display:grid;place-items:center;font-family:'Sora',sans-serif;font-weight:700;font-size:17px;color:#3E3763;background:#EFEAFB}
+.cu-txt{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
+.cu-txt b{font-size:15px;color:var(--negro)}
+.cu-barra{height:6px;border-radius:99px;background:#EFEAFB;overflow:hidden}
+.cu-barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#9C84EC,#5A3BC4)}
+.cu-eur{flex:none;display:flex;flex-direction:column;align-items:flex-end;line-height:1}
+.cu-eur b{font-family:'Sora',sans-serif;font-size:26px;color:#3E3763}
+.cu-eur small{font-size:12px;color:var(--texto2);margin-top:4px}
+.cu-fila.n4{background:linear-gradient(135deg,#F4F0FE,#E6DDFB);border-color:rgba(90,59,196,0.25)}
+.cu-fila.n4 .cu-num{background:#3E3763;color:#fff}
+.cu-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cu-chips .chip{font-size:13px;padding:6px 10px}
+.cu-pie{font-size:13px;color:var(--texto2);margin:0}
