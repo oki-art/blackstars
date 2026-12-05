@@ -1261,3 +1261,11 @@ a.mov.mov-edit{text-decoration:none;color:inherit}
 .cu-chips{display:flex;flex-wrap:wrap;gap:6px}
 .cu-chips .chip{font-size:13px;padding:6px 10px}
 .cu-pie{font-size:13px;color:var(--texto2);margin:0}
+.cu-hero.cu-pil{background:linear-gradient(140deg,#2F5D50 0%,#1F8A5C 100%);box-shadow:0 14px 30px rgba(31,138,92,0.25)}
+.cu-aviso{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:#FFF4E8;border:1px solid #F4D7B5;color:#A0531F}
+.cu-aviso span{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--texto2)}
+.cu-aviso b{color:#8E3E1C;font-size:15px}
+.cu-gas{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:linear-gradient(135deg,#E3F4EA,#CDEBDA);box-shadow:0 8px 20px rgba(31,138,92,0.12)}
+.cu-gas-i{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,0.7);color:var(--ingreso);flex:none}
+.cu-gas .cu-txt{gap:2px}.cu-gas .cu-txt span{font-size:13px;color:var(--texto2)}
+.cu-gas .cu-eur b{color:#1F6B49}
