@@ -86,6 +86,7 @@ const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function ico(nombre, t = 20) {
   const p = {
+    coche: '<path d="M5 16V11l2-5h10l2 5v5H5z"/><path d="M3 16h18v2H3z"/><circle cx="8" cy="13.5" r="1"/><circle cx="16" cy="13.5" r="1"/>',
     ticket: '<path d="M3 8a2 2 0 0 0 0 4v0a2 2 0 0 0 0 4v2h18v-2a2 2 0 0 1 0-4 2 2 0 0 1 0-4V6H3z"/><path d="M14 6v2M14 11v2M14 16v2"/>',
     agenda: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
     etiqueta: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
@@ -490,7 +491,7 @@ async function pantallaInicio(vista = null) {
   const tarjetaFaltas = !vista && puedeEditar('caja') && (S.admin || puedeVer('contabilidad')) ? `<div class="mini-lista mini-faltas"><div class="mf-cab"><span class="ico-caja">${ico('profe', 22)}</span><span class="ml-t"><b>Bajas o sustitución de profesoras</b><span>Quién falta, quién la cubre y sus horas</span></span></div>
     <div class="mf-bot"><a href="#/caja/cambio?desde=inicio">${ico('mas', 16)} Apuntar falta o cambio</a><a href="#/horas?desde=inicio">${ico('reloj', 16)} Horas de las profesoras</a></div></div>` : '';
   // Cuotas profesoras: precio por hora según las alumnas de la clase. Solo quien tenga el permiso (Raúl elige qué profesoras)
-  const tarjetaCuotas = ver('cuotas') ? `<${vista ? 'span' : 'a href="#/cuotas?desde=inicio"'} class="mini-lista mini-cuotas"><span class="ico-caja">${ico('euro', 22)}</span><span class="ml-t"><b>Cuotas profesoras</b><span>Lo que se cobra por hora según alumnas</span></span>${ico('sig', 18)}</${vista ? 'span' : 'a'}>` : '';
+  const tarjetaCuotas = ver('cuotas') || (!vista && esProfePilates()) ? `<${vista ? 'span' : 'a href="#/cuotas?desde=inicio"'} class="mini-lista mini-cuotas"><span class="ico-caja">${ico('euro', 22)}</span><span class="ml-t"><b>${!vista && esProfePilates() ? 'Mi cuantía' : 'Cuotas profesoras'}</b><span>${!vista && esProfePilates() ? 'Lo que cobras por clase y la gasolina' : 'Lo que se cobra por hora según alumnas'}</span></span>${ico('sig', 18)}</${vista ? 'span' : 'a'}>` : '';
   const soloPil = !vista && !puedeVer('caja') && veCajaPilates();
   const tarjetaCaja = (vista ? ver('caja') : veAlgunaCaja()) ? `<a class="mini-caja" href="#/caja"><span class="ico-caja">${ico('caja', 22)}</span><b>${soloPil ? 'Caja de Pilates' : 'Caja'}</b><span>${soloPil ? 'Cobros y gastos' : 'Ingresos y gastos'}</span></a>` : '';
   const accesos = (profesora ? [
@@ -711,8 +712,24 @@ const CUOTAS = [
   { de: 11, a: 14, eur: 12 },
   { de: 15, a: null, eur: 15 }
 ];
+// Cuantía de Pilates (Arantxa): por clase según alumnas, sin contar clases con grupos unidos, + gasolina por día
+const CUOTA_PILATES = { minimo: 13, alto: 15, normal: 12, gasolina: 4 };
+// La profesora de Pilates ve su cuantía sin necesitar el permiso de cuotas
+const esProfePilates = () => !S.admin && S.cajaPilates === true;
 async function pantallaCuotas(params) {
-  if (!puedeVer('cuotas')) return sinPermiso();
+  if (!puedeVer('cuotas') && !esProfePilates()) return sinPermiso();
+  const esPil = esProfePilates(), verPil = S.admin || esPil || puedeVer('pilates'), verGen = !esPil;
+  const P = CUOTA_PILATES;
+  const bloquePil = !verPil ? '' : `${verGen ? '<div class="seccion">Pilates · Arantxa</div>' : ''}
+    <div class="cu-hero cu-pil"><span class="cu-k">${ico('euro', 16)} Pilates</span><h2>Lo que cobras por cada clase, según las alumnas que vienen</h2></div>
+    <div class="cu-lista">
+      <div class="cu-fila"><span class="cu-izq"><span class="cu-num">≤${P.minimo - 1}</span><span class="cu-txt"><b>Hasta ${P.minimo - 1} alumnas</b><span class="cu-barra"><i style="width:${Math.round(P.normal / P.alto * 100)}%"></i></span></span></span>
+        <span class="cu-eur"><b>${P.normal} €</b><small>/ clase</small></span></div>
+      <div class="cu-fila n4"><span class="cu-izq"><span class="cu-num">${P.minimo}+</span><span class="cu-txt"><b>${P.minimo} alumnas o más</b><span class="cu-barra"><i style="width:100%"></i></span></span></span>
+        <span class="cu-eur"><b>${P.alto} €</b><small>/ clase</small></span></div>
+    </div>
+    <div class="cu-aviso">${ico('alerta', 20)}<span><b>Grupos unidos no cuentan</b>Si se juntan dos grupos en una misma clase, las alumnas no se suman para llegar a ${P.minimo}.</span></div>
+    <div class="cu-gas"><span class="cu-gas-i">${ico('coche', 22)}</span><span class="cu-txt"><b>Extra de gasolina</b><span>Por cada día que vengas a dar clase</span></span><span class="cu-eur"><b>${P.gasolina} €</b><small>/ día</small></span></div>`;
   const volver = params && params.get('desde') === 'inicio' ? '#/inicio' : volverDe('cuotas');
   const max = CUOTAS[CUOTAS.length - 1].eur;
   const tramo = (t) => t.a == null ? `${t.de} alumnas o más` : t.a === t.de ? `${t.de} alumnas` : `De ${t.de} a ${t.a} alumnas`;
@@ -728,12 +745,14 @@ async function pantallaCuotas(params) {
       <a class="btn sec ancho" href="#/equipo" style="margin-top:12px">${ico('alumnas', 18)} Dar o quitar en Equipo y permisos</a>
       <p class="cu-pie" style="margin:8px 0 0">En la ficha de cada persona, enciende el ojo de "Cuotas profesoras".</p></div>`;
   }
-  pintar(cabecera('Cuotas profesoras', { volver }) + `<main class="cont">
-    <div class="cu-hero"><span class="cu-k">${ico('euro', 16)} Nuevas cuotas</span><h2>Lo que se cobra por hora según las alumnas de la clase</h2></div>
+  pintar(cabecera(esPil ? 'Mi cuantía' : 'Cuotas profesoras', { volver }) + `<main class="cont">
+    ${esPil ? bloquePil : ''}
+    ${verGen ? `<div class="cu-hero"><span class="cu-k">${ico('euro', 16)} Nuevas cuotas</span><h2>Lo que se cobra por hora según las alumnas de la clase</h2></div>
     <div class="cu-lista">${CUOTAS.map((t, i) => `<div class="cu-fila n${i + 1}">
       <span class="cu-izq"><span class="cu-num">${t.a == null ? `${t.de}+` : t.a === t.de ? t.de : `${t.de}–${t.a}`}</span><span class="cu-txt"><b>${tramo(t)}</b><span class="cu-barra"><i style="width:${Math.round(t.eur / max * 100)}%"></i></span></span></span>
       <span class="cu-eur"><b>${t.eur} €</b><small>/ hora</small></span></div>`).join('')}</div>
-    <p class="cu-pie">Cuentan las alumnas apuntadas a la clase.</p>
+    <p class="cu-pie">Cuentan las alumnas apuntadas a la clase.</p>` : ''}
+    ${!esPil ? bloquePil : ''}
     ${quien}
   </main>`, 'inicio');
 }
