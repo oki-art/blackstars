@@ -1269,3 +1269,6 @@ a.mov.mov-edit{text-decoration:none;color:inherit}
 .cu-gas-i{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,0.7);color:var(--ingreso);flex:none}
 .cu-gas .cu-txt{gap:2px}.cu-gas .cu-txt span{font-size:13px;color:var(--texto2)}
 .cu-gas .cu-eur b{color:#1F6B49}
+.so-pend summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--texto2,#6B6881);font-size:14px;font-weight:600}
+a.so-autoriz{text-decoration:none;color:inherit}
+a.so-autoriz b{color:var(--gasto)}
