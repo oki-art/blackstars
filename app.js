@@ -3309,9 +3309,11 @@ async function pantallaSorteo(id, params) {
   const bloqueoPago = ab && cobra && sinPagar.length && !s.cerrar_sin_pagar;
   const avisoPagos = ab && cobra && sinPagar.length ? (s.cerrar_sin_pagar
     ? `<div class="tarjeta so-autoriz"><b>${ico('check', 16)} Autorizado cerrar sin estar todas pagadas</b><span class="so-ayuda">Lo autorizó ${esc(s.autorizado_nombre || 'la administración')} · ${fechaHoraSeg(s.autorizado_en)}. Faltan ${sinPagar.length} por pagar.</span>${S.admin ? '<button class="btn sec ancho" id="so_desautorizar">Quitar la autorización</button>' : ''}</div>`
-    : `<div class="so-aviso"><h3>Faltan ${sinPagar.length} ${sinPagar.length === 1 ? 'alumna' : 'alumnas'} por pagar</h3><span class="so-ayuda">Para cerrar la lista y sortear, todas tienen que estar pagadas. Cóbralas o quítalas de la lista.</span>
-      ${sinPagar.map((p) => `<div class="so-row"><span class="so-num">${p.numero}</span><span class="so-who"><b>${esc(p.nombre)}</b><span>${p.entradas} × ${eur(s.precio_entrada)} = ${eur(p.entradas * s.precio_entrada)}</span></span>${btnCobrar(p)}</div><div class="so-metodos" id="m-${p.id}" hidden></div>`).join('')}
-      ${S.admin ? '<button class="btn sec ancho" id="so_autorizar">Autorizar cerrar aunque falten</button>' : ''}</div>`) : '';
+    : `<div class="so-aviso"><h3>Faltan ${sinPagar.length} ${sinPagar.length === 1 ? 'alumna' : 'alumnas'} por pagar</h3><span class="so-ayuda">${S.admin ? 'Puedes sortear ya y cobrar después: pulsa el botón morado. Las entradas se siguen cobrando igual después del sorteo.' : 'Para cerrar la lista y sortear, todas tienen que estar pagadas o Raúl tiene que autorizarlo.'}</span>
+      ${S.admin ? '<button class="btn pri ancho" id="so_autorizar">Autorizar cierre sin cobrar</button>' : ''}
+      <details class="so-pend"><summary>Ver las ${sinPagar.length} que faltan por pagar</summary>
+      ${sinPagar.map((p) => `<div class="so-row"><span class="so-num">${p.numero}</span><span class="so-who"><b>${esc(p.nombre)}</b><span>${p.entradas} × ${eur(s.precio_entrada)} = ${eur(p.entradas * s.precio_entrada)}</span></span>${btnCobrar(p)}</div><div class="so-metodos" id="m-${p.id}" hidden></div>`).join('')}</details></div>`)
+    : !ab && cobra && sinPagar.length ? `<a class="tarjeta so-autoriz" href="${url('lista')}"><b>${ico('euro', 16)} Faltan ${sinPagar.length} por cobrar</b><span class="so-ayuda">Se cobran igual que antes: toca aquí y pulsa Cobrar junto a cada alumna.</span></a>` : '';
   const acciones = ab ? (puedeSortear() ? (parts.length ? bloqueoPago ? `<button class="btn ancho so-cerrar" disabled>${ico('candado', 18)} Cerrar lista para sortear</button><span class="so-ayuda c">El botón se activa cuando están todas pagadas${S.admin ? ' o si lo autorizas' : ''}.</span>` : `<button class="btn ancho so-cerrar" id="so_cerrar">${ico('candado', 18)} Cerrar lista para sortear</button><span class="so-ayuda c">Al cerrar, nadie podrá tocar la lista. Antes de sortear se puede volver a abrir.</span>` : '') : `<span class="so-ayuda c">Cuando estén todas, Raúl o Adela cierran la lista y hacen el sorteo.</span>`)
     : s.estado === 'cerrado' ? (puedeSortear() ? `<button class="btn pri ancho so-sortear" id="so_sortear">🎲 Sortear</button><span class="so-ayuda c">Sale un número al azar entre el 1 y el ${s.alumnas_n}. Solo se puede hacer una vez.</span><button class="btn sec ancho" id="so_abrir">Volver a abrir la lista</button>` : `<span class="so-ayuda c">La lista está cerrada. Falta que Raúl o Adela hagan el sorteo.</span>`) : '';
   const estadoPago = (p) => { if (!cobra) return ''; const r = resDe(p); return r && r.estado === 'pagada' ? `<span class="chip ok">${ico('check', 12)} Pagado${r.metodo ? ' · ' + esc((METODOS.find((m) => m[0] === r.metodo) || [0, r.metodo])[1]) : ''}</span>` : `<span class="chip gris">Pendiente · ${eur(p.entradas * s.precio_entrada)}</span>`; };
@@ -3358,7 +3360,7 @@ async function pantallaSorteo(id, params) {
   });
   const autorizar = (si) => async (e) => {
     const b = e.currentTarget;
-    if (si && !b.dataset.seguro) { b.dataset.seguro = '1'; b.textContent = 'Pulsa otra vez: se podrá cerrar aunque falten'; return; }
+    if (si && !b.dataset.seguro) { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Pulsa otra vez para autorizar'; return; }
     b.disabled = true;
     try { await q(sb.rpc('autorizar_cierre_sin_pagar', { p_id: id, p_si: si })); aviso(si ? 'Autorizado: ya se puede cerrar la lista' : 'Autorización quitada'); router(); }
     catch (er) { aviso(traducirError(er), true); b.disabled = false; }
