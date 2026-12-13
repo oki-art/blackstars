@@ -1665,7 +1665,7 @@ const SUBCAJA = { ingreso: [['mensualidad', 'Mensualidad'], ['amiga', 'Amiga'], 
 const subCaja = (params, t) => { const l = SUBCAJA[t] || [], s = params.get('s'); return l.some(([k]) => k === s) ? s : l.length ? l[0][0] : ''; };
 const filtrosCaja = (base, t, s) => SUBCAJA[t] ? `<div class="filtros">${SUBCAJA[t].map(([k, txt]) => `<button data-ir="${base}&t=${t}&s=${k}" class="${s === k ? 'on' : ''}">${txt}</button>`).join('')}</div>` : '';
 // Resumen en filas: Mensualidades 400 € ›, Eventos 90 € ›…
-const filaResumen = (txt, det, imp, href, clase = 'in') => `<a class="mov" href="${href}"><span class="txt"><span class="tit">${txt}</span>${det ? `<span class="det">${det}</span>` : ''}</span><b class="${clase}">${imp}</b>${ico('sig', 16)}</a>`;
+const filaResumen = (txt, det, imp, href, clase = 'in', fila = '') => `<a class="mov ${fila}" href="${href}"><span class="txt"><span class="tit">${txt}</span>${det ? `<span class="det">${det}</span>` : ''}</span><b class="${clase}">${imp}</b>${ico('sig', 16)}</a>`;
 function cajaCambio(cambios, editar) {
   const fuera = cambios.filter((x) => !x.devuelto_en), tf = fuera.reduce((t, x) => t + +x.importe, 0);
   const dia = (f) => aFecha(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
@@ -1697,11 +1697,19 @@ function cajaMes(movs, t, s, ins, { conFecha = true, volver, pendientes = [], ca
   if (t === 'gasto' && s === 'cambio') return `<div class="lista">${cajaCambio(cambios, puedeEditar('caja'))}</div>`;
   if (t === 'gasto') return `<div class="lista">${totalCaja('gasto', 'Total gastos', `${gas.length} gasto${gas.length === 1 ? '' : 's'}`, lineaBolsas(gas, 1), o)}${gas.length ? cajaPorClase(gas, { conFecha, volver }) : vacio('Sin gastos este mes.')}</div>`;
   // Balance: todo junto
+  // Los gastos del día a día (limpieza, papelería, local…) se restan solos de las mensualidades; los de un evento, de Eventos;
+  // los de la escuela amiga, de lo que nos paga. Arriba sale grande lo que queda de mensualidades.
   const cont = gen.filter(esContab), [, co] = sumaCaja(cont), [gi, go] = sumaCaja(gen), [pi, po] = sumaCaja(pil), neto = (v) => (v < 0 ? '−' : '+') + eur(Math.abs(v));
   const amiG = gen.filter((x) => esGastoAmiga(x) && !esContab(x)), [, ag] = sumaCaja(amiG), ai = suma(ami);
-  return `<div class="lista">${totalCaja('balance', 'Balance del mes', c === 'todo' ? `General ${eur(gi - go)} · Pilates ${eur(pi - po)}` : `Ingresos ${eur(i)} · Gastos ${eur(o)}`, fuera ? `Cambio fuera: ${eur(fuera)} (no cuenta)` : '', i - o)}${bolsasCaja(movs)}
-    <div class="tarjeta reservas">${filaResumen('Mensualidades', [faltanMens(men, ins), lineaBolsas(men)].filter(Boolean).join(' · '), '+' + eur(suma(men)), ir('ingreso', 'mensualidad'))}${c === 'todo' ? filaResumen(`Pilates${candadoCaja}`, `Cobros ${eur(pi)} · gastos ${eur(po)}`, neto(pi - po), base.replace('c=todo', 'c=pilates'), pi - po < 0 ? 'out' : 'in') : ''}${ami.length || amiG.length ? filaResumen('Escuela amiga', amiG.length ? `Nos pagan ${eur(ai)} · gastos ${eur(ag)}` : ['Lo que nos pagan', lineaBolsas(ami)].filter(Boolean).join(' · '), neto(ai - ag), ir('ingreso', 'amiga'), ai - ag < 0 ? 'out' : 'in') : ''}${filaResumen('Eventos', lineaBolsas(evs), '+' + eur(suma(evs)), ir('ingreso', 'eventos'))}${filaResumen('Extras', ['Otros ingresos', lineaBolsas(ext)].filter(Boolean).join(' · '), '+' + eur(suma(ext)), ir('ingreso', 'total'))}${cont.length || veContab() ? filaResumen(`Contabilidad${candadoCaja}`, ['Pagos al equipo y compras', lineaBolsas(cont, 1)].filter(Boolean).join(' · '), '−' + eur(co), `#/contabilidad?mes=${(base.match(/mes=([\d-]+)/) || [0, hoyISO().slice(0, 7)])[1]}`, 'out') : ''}${filaResumen('Gastos', [c === 'todo' ? 'Caja general' : '', lineaBolsas(gen.filter((x) => x.tipo === 'gasto' && !esContab(x) && !amiG.includes(x)), 1)].filter(Boolean).join(' · ') || 'Limpieza, papelería, decoración…', '−' + eur(go - co - ag), c === 'todo' ? `${base.replace('c=todo', 'c=general')}&t=gasto&s=extras` : ir('gasto', 'extras'), 'out')}${fuera ? filaResumen('Cambio fuera', 'Se repone a fin de mes', eur(fuera), ir('gasto', 'cambio'), '') : ''}</div></div>`;
+  const evG = gen.filter((x) => x.tipo === 'gasto' && apartadoDe(x) === 'evento' && !esContab(x)), [, eg] = sumaCaja(evG), ei = suma(evs);
+  const diaG = gen.filter((x) => x.tipo === 'gasto' && !esCambio(x) && !esContab(x) && !amiG.includes(x) && !evG.includes(x)), [, dg] = sumaCaja(diaG), mi = suma(men);
+  const queda = netoMensualidades(mi, dg, faltanMens(men, ins), ir('ingreso', 'mensualidad'));
+  return `<div class="lista">${totalCaja('balance', 'Balance del mes', c === 'todo' ? `General ${eur(gi - go)} · Pilates ${eur(pi - po)}` : `Ingresos ${eur(i)} · Gastos ${eur(o)}`, fuera ? `Cambio fuera: ${eur(fuera)} (no cuenta)` : '', i - o)}${queda}${bolsasCaja(movs)}
+    <div class="tarjeta reservas">${filaResumen('Mensualidades', ['Cobrado', lineaBolsas(men)].filter(Boolean).join(' · '), '+' + eur(mi), ir('ingreso', 'mensualidad'))}${filaResumen('Gastos', 'Ya restados de las mensualidades', '−' + eur(dg), c === 'todo' ? `${base.replace('c=todo', 'c=general')}&t=gasto&s=extras` : ir('gasto', 'extras'), 'out', 'mov-resta')}${c === 'todo' ? filaResumen(`Pilates${candadoCaja}`, `Cobros ${eur(pi)} · gastos ${eur(po)}`, neto(pi - po), base.replace('c=todo', 'c=pilates'), pi - po < 0 ? 'out' : 'in') : ''}${ami.length || amiG.length ? filaResumen('Escuela amiga', amiG.length ? `Nos pagan ${eur(ai)} · gastos ${eur(ag)}` : ['Lo que nos pagan', lineaBolsas(ami)].filter(Boolean).join(' · '), neto(ai - ag), ir('ingreso', 'amiga'), ai - ag < 0 ? 'out' : 'in') : ''}${filaResumen('Eventos', evG.length ? `Cobrado ${eur(ei)} · gastos ${eur(eg)}` : lineaBolsas(evs), evG.length ? neto(ei - eg) : '+' + eur(ei), ir('ingreso', 'eventos'), ei - eg < 0 ? 'out' : 'in')}${filaResumen('Extras', ['Otros ingresos', lineaBolsas(ext)].filter(Boolean).join(' · '), '+' + eur(suma(ext)), ir('ingreso', 'total'))}${cont.length || veContab() ? filaResumen(`Contabilidad${candadoCaja}`, ['Pagos al equipo y compras', lineaBolsas(cont, 1)].filter(Boolean).join(' · '), '−' + eur(co), `#/contabilidad?mes=${(base.match(/mes=([\d-]+)/) || [0, hoyISO().slice(0, 7)])[1]}`, 'out') : ''}${fuera ? filaResumen('Cambio fuera', 'Se repone a fin de mes', eur(fuera), ir('gasto', 'cambio'), '') : ''}</div></div>`;
 }
+// Tarjeta morada del balance: lo que queda de las mensualidades después de restar los gastos del día a día
+const netoMensualidades = (mi, dg, faltan, href) => `<a class="neto-mens" href="${href}"><span class="nm-t">Te quedan de mensualidades</span><b class="nm-eur">${mi - dg < 0 ? '−' : ''}${eur(Math.abs(mi - dg))}</b>
+  <span class="nm-cuenta"><span>Cobrado <b>${eur(mi)}</b></span><span class="nm-menos">−</span><span>Gastos <b>${eur(dg)}</b></span></span>${faltan ? `<span class="nm-falta">${faltan}</span>` : ''}</a>`;
 // Cajón Escuela amiga: una tarjeta por escuela con lo que nos ha pagado; si lleva lista, cada alumna con su cuota
 // (mes completo o medio mes) o pendiente, el total de alumnas y lo cobrado a todas. La lista solo la ve quien ve la contabilidad.
 function cajaAmiga(movs, info, { conFecha, volver, gastos = [] }) {
@@ -2390,7 +2398,7 @@ async function formCaja(params, id = null) {
     ...(alumnas.length && !id ? [{ k: '_cupon', tipo: 'html', html: '<div id="cupon-caja" class="obj-cupon" hidden></div>', solo: ['mensualidad'] }] : []),
     ...(eventos.length ? [{ k: 'evento_id', label: 'Evento', tipo: 'select', opciones: eventos, solo: ['evento'] }] : []),
     ...(escuelas.length ? [{ k: 'escuela_amiga_id', label: 'Escuela amiga', tipo: 'select', opciones: escuelas, solo: ['escuela_amiga'] }] : []),
-    { k: '_resta', tipo: 'html', html: `<div class="ayuda resta-amiga" id="resta-amiga" hidden>${ico('escuela', 16)} Este gasto se resta de lo que nos paga la escuela amiga este mes. Lo verás en Caja › Ingresos › Amiga.</div>`, solo: ['escuela_amiga'] },
+    { k: '_resta', tipo: 'html', html: `<div class="ayuda resta-amiga" id="resta-amiga" hidden></div>` },
     { k: 'concepto', label: 'Concepto', ph: 'Lo que quieras apuntar' },
     { k: 'importe', label: 'Importe (€)', tipo: 'dinero', req: true },
     { k: '_pago', tipo: 'html', html: `<div class="campo"><label>¿Cómo se ha pagado?</label><div class="pago-btns" id="pago">${METODOS.map(([k, t]) => `<button type="button" data-pago="${k}">${t}<small>${k === 'efectivo' ? 'de la caja' : 'banco'}</small></button>`).join('')}</div><div class="ayuda pago-aviso" id="pago-aviso"></div></div>` }
@@ -2433,7 +2441,12 @@ async function formCaja(params, id = null) {
     document.getElementById('apartados').innerHTML = opciones.map(([k, t]) => `<button type="button" data-ap="${k}" class="${k === apartado ? 'on' : ''}">${t}</button>`).join('');
     $app.querySelectorAll('[data-solo]').forEach((d) => { d.hidden = !d.dataset.solo.split(' ').includes(apartado); });
     document.getElementById('f_concepto').placeholder = tipo === 'gasto' && apartado === 'escuela_amiga' ? 'Material de su clase, luz…' : PH[apartado] || '';
-    const ra = document.getElementById('resta-amiga'); if (ra) ra.hidden = !(tipo === 'gasto' && apartado === 'escuela_amiga');
+    // De qué se resta el gasto (solo, sin elegir nada): escuela amiga → lo que nos paga; evento → Eventos; el resto → mensualidades
+    const ra = document.getElementById('resta-amiga'), resta = tipo !== 'gasto' || caja === 'pilates' || contab || ['cambio', 'equipo'].includes(apartado) ? ''
+      : apartado === 'escuela_amiga' ? [ico('escuela', 16), 'Este gasto se resta de lo que nos paga la escuela amiga este mes. Lo verás en Caja › Ingresos › Amiga.']
+      : apartado === 'evento' ? [ico('evento', 16), 'Este gasto se resta de lo cobrado en Eventos. Lo verás en Caja › Balance.']
+      : [ico('euro', 16), 'Este gasto se resta solo de las mensualidades del mes. Lo verás en Caja › Balance.'];
+    if (ra) { ra.hidden = !resta; if (resta) ra.innerHTML = `${resta[0]} <span>${resta[1]}</span>`; }
     // Las mensualidades se cobran siempre en efectivo: no se pregunta cómo ha pagado (salvo un cobro antiguo hecho de otra forma)
     const pg = document.getElementById('pago'); if (pg) pg.closest('.campo').hidden = soloEfectivo();
     mirarCupon();

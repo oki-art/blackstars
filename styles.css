@@ -1272,3 +1272,13 @@ a.mov.mov-edit{text-decoration:none;color:inherit}
 .so-pend summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--texto2,#6B6881);font-size:14px;font-weight:600}
 a.so-autoriz{text-decoration:none;color:inherit}
 a.so-autoriz b{color:var(--gasto)}
+/* Balance: lo que queda de mensualidades con los gastos ya restados (tarjeta morada oscura) */
+.neto-mens{display:flex;flex-direction:column;gap:4px;padding:18px 20px;border-radius:20px;background:linear-gradient(135deg,#3E3763 0%,#2B2548 100%);color:#fff;text-decoration:none;box-shadow:0 12px 28px rgba(62,55,99,0.30)}
+.neto-mens .nm-t{font-size:11px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;color:#D9D1F7}
+.neto-mens .nm-eur{font-family:'Sora',sans-serif;font-size:32px;font-weight:700;line-height:1.15}
+.neto-mens .nm-cuenta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:#E4DEF9}
+.neto-mens .nm-cuenta b{font-family:'Sora',sans-serif;color:#fff;font-weight:600}
+.neto-mens .nm-menos{font-weight:700;color:#C9BEF2}
+.neto-mens .nm-falta{font-size:12px;color:#C9BEF2;margin-top:2px}
+.mov.mov-resta{padding-left:34px;min-height:48px;background:#FBFAFD}
+.mov.mov-resta .tit{font-weight:500;font-size:13px}
