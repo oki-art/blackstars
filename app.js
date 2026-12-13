@@ -1828,7 +1828,7 @@ const diasDelMes = (mes) => { const [y, m] = mes.split('-').map(Number), n = new
 async function datosHoras(mes) {
   const dias = diasDelMes(mes), ini = dias[0], fin = dias[dias.length - 1];
   const [clases, profes, equipo, cambios, festivos] = await Promise.all([
-    q(sb.from('clases').select('id,nombre,activa,privada,profesora_id,escuela_amiga_id,' + SEL_HOR).eq('activa', true).is('escuela_amiga_id', null)),
+    q(sb.from('clases').select('id,nombre,activa,privada,profesora_id,escuela_amiga_id,inscripciones(count),' + SEL_HOR).eq('activa', true).is('escuela_amiga_id', null).is('inscripciones.fecha_baja', null)),
     q(sb.from('profesoras').select('id,nombre,activa').order('nombre')),
     intentar(() => q(sb.rpc('equipo_sin_ficha'))),
     q(sb.from('clases_cambios').select('*').gte('fecha', ini).lte('fecha', fin).order('fecha')),
@@ -1841,7 +1841,7 @@ function calcularHoras(mes, { dias, clases, profes, equipo, cambios, festivos })
   const sinClase = new Set(festivos.map((f) => f.fecha));
   const cambio = {}; cambios.forEach((c) => { cambio[c.fecha + '|' + c.clase_id] = c; });
   const P = {}; // persona → { min, clases: {claseId: {nombre, min, n, txt}}, extra: [], faltas: [] }
-  const de = (k) => (P[k] = P[k] || { k, nombre: nombre[k] || 'Sin profesora', min: 0, n: 0, clases: {}, extra: [], faltas: [] });
+  const de = (k) => (P[k] = P[k] || { k, nombre: nombre[k] || 'Sin profesora', min: 0, n: 0, clases: {}, extra: [], faltas: [], diasPil: new Set() });
   dias.forEach((f) => {
     if (sinClase.has(f)) return;
     const ds = diaISO(aFecha(f));
@@ -1852,12 +1852,12 @@ function calcularHoras(mes, { dias, clases, profes, equipo, cambios, festivos })
       if (cb) {
         const quien = cb.anulada ? null : cb.cubre_profesora_id ? 'p:' + cb.cubre_profesora_id : 'e:' + cb.cubre_perfil_id;
         if (quien === titular) { /* sin cambio real */ } else {
-          if (quien) { const x = de(quien); x.min += min; x.n++; x.extra.push({ f, c, min, por: nombre[titular], cb }); }
+          if (quien) { const x = de(quien); x.min += min; x.n++; x.extra.push({ f, c, min, por: nombre[titular], cb }); if (c.privada) x.diasPil.add(f); }
           de(titular).faltas.push({ f, c, min, cubre: quien ? nombre[quien] || '¿?' : null, cb });
           return;
         }
       }
-      const x = de(titular); x.min += min; x.n++;
+      const x = de(titular); x.min += min; x.n++; if (c.privada) x.diasPil.add(f);
       const g = (x.clases[c.id] = x.clases[c.id] || { c, min: 0, n: 0, dur: min }); g.min += min; g.n++;
     });
   });
@@ -1924,9 +1924,33 @@ const esContab = (x) => !!x.contabilidad;
 const mesContab = (params) => { const m = params.get('mes'); return /^\d{4}-\d{2}$/.test(m || '') ? m : hoyISO().slice(0, 7); };
 const esAmigaK = (k) => String(k || '').startsWith('a:');
 const sumaPlus = (r) => (r.pluses || []).reduce((t, p) => t + (+p.importe || 0), 0);
+/* Pago por cuotas (diciembre 2026): cada clase según sus alumnas apuntadas (sin bajas), como en "Cuotas profesoras".
+   · Baile: horas de esa clase en el mes × precio del tramo (CUOTAS).
+   · Pilates: por cada clase dada, 12 € (hasta 12 alumnas) o 15 € (13 o más).
+   · Gasolina de Pilates aparte de la cuota: 4 € por cada día que viene a dar clase.
+   Se guarda en pluses con tipo 'clase' o 'gasolina' (sin SQL); los pluses a mano no llevan tipo. */
+const alumnasDe = (c) => +((c.inscripciones && c.inscripciones[0] && c.inscripciones[0].count) || 0);
+const precioHora = (n) => (CUOTAS.find((t) => n >= t.de && (t.a == null || n <= t.a)) || CUOTAS[0]).eur;
+const precioPilates = (n) => (n >= CUOTA_PILATES.minimo ? CUOTA_PILATES.alto : CUOTA_PILATES.normal);
+function cuotasDe(x) {
+  const G = {}, de = (c) => (G[c.id] = G[c.id] || { c, min: 0, n: 0 });
+  Object.values(x.clases).forEach((g) => { const t = de(g.c); t.min += g.min; t.n += g.n; });
+  x.extra.forEach((e) => { const t = de(e.c); t.min += e.min; t.n++; });
+  const lineas = Object.values(G).sort((a, b) => ordenClase(a.c) - ordenClase(b.c)).map(({ c, min, n }) => {
+    const al = alumnasDe(c), txtAl = `${al} alumna${al === 1 ? '' : 's'}`;
+    if (c.privada) { const pr = precioPilates(al); return { tipo: 'clase', concepto: `${c.nombre} · ${txtAl} · ${n} clase${n === 1 ? '' : 's'} × ${eur(pr)}`, importe: n * pr }; }
+    const pr = precioHora(al); return { tipo: 'clase', concepto: `${c.nombre} · ${txtAl} · ${horasTxt(min)} × ${eur(pr)}/h`, importe: Math.round(min / 60 * pr * 100) / 100 };
+  });
+  const dias = x.diasPil ? x.diasPil.size : 0;
+  if (dias) lineas.push({ tipo: 'gasolina', concepto: `Gasolina · ${dias} día${dias === 1 ? '' : 's'} × ${eur(CUOTA_PILATES.gasolina)}`, importe: dias * CUOTA_PILATES.gasolina });
+  return lineas;
+}
+const sumaCuotas = (r, tipo) => (r.cuotas || []).filter((l) => !tipo || l.tipo === tipo).reduce((t, l) => t + (+l.importe || 0), 0);
+// Lo guardado mezcla en pluses las líneas automáticas (con tipo) y los pluses a mano: se separan al leer
+const separarCuotas = (r) => { const all = r.pluses || []; r.cuotas = all.filter((p) => p.tipo); r.pluses = all.filter((p) => !p.tipo); return r; };
 const diasRef = (r) => (+r.dias_semana || 4) * 4;   // días de un mes "normal" (4 semanas), para restar las faltas
 const descuentoFija = (r) => Math.round((+r.cuota || 0) * (+r.dias_falta || 0) / diasRef(r) * 100) / 100;
-const totalPago = (r) => Math.round(((r.tipo === 'fija' ? (+r.cuota || 0) - descuentoFija(r) : (+r.tarifa || 0) * (+r.horas || 0)) + sumaPlus(r)) * 100) / 100;
+const totalPago = (r) => Math.round(((r.tipo === 'fija' ? (+r.cuota || 0) - descuentoFija(r) : r.auto ? sumaCuotas(r) : (+r.tarifa || 0) * (+r.horas || 0)) + sumaPlus(r)) * 100) / 100;
 const faltaContab = (e) => /pagos_equipo|contabilidad/i.test((e && (e.message || e.details || e.hint || e.code)) || '') || (e && (e.code === '42P01' || e.code === 'PGRST205'));
 // Personas del mes: las de Horas del mes (por horas), las guardadas este mes y las de cuota fija de meses anteriores
 async function datosContab(mes) {
@@ -1942,7 +1966,7 @@ async function datosContab(mes) {
   const P = new Map();
   const base = (k, nombre, tipo) => {
     const g = actual[k], pv = previa[k];
-    if (g) return { ...g, guardada: true };
+    if (g) return separarCuotas({ ...g, guardada: true });
     const t = pv ? pv.tipo : tipo;
     return { mes, persona: k, nombre: pv ? pv.nombre : nombre, tipo: t, tarifa: pv ? pv.tarifa : null, cuota: pv ? pv.cuota : null,
       horas_semana: pv ? pv.horas_semana : null, dias_semana: pv ? pv.dias_semana : null, dias_falta: 0, pluses: [], guardada: false };
@@ -1952,6 +1976,13 @@ async function datosContab(mes) {
     // Quien da Pilates: 12 €/h por defecto si aún no tiene precio
     r.pilates = Object.values(x.clases).some((g) => g.c.privada) || x.extra.some((e) => e.c.privada);
     if (r.pilates && r.tipo === 'horas' && !r.guardada && r.tarifa == null) r.tarifa = TARIFA_PILATES;
+    // Por cuotas (según alumnas) salvo que se guardara un precio por hora a mano; lo pagado se queda como se pagó
+    r.lineasAuto = cuotasDe(x);
+    if (r.tipo === 'horas') {
+      if (r.caja_id) r.auto = r.cuotas.length > 0;
+      else if (r.guardada && r.tarifa != null) r.auto = false;
+      else { r.auto = true; r.cuotas = r.lineasAuto; }
+    }
     P.set(x.k, r);
   });
   filas.forEach((r) => { if (!P.has(r.persona)) P.set(r.persona, base(r.persona, r.nombre, r.tipo)); });
@@ -1970,6 +2001,7 @@ async function datosContab(mes) {
 }
 const detallePago = (r) => r.tipo === 'fija'
   ? [`Cuota ${eur(r.cuota)}`, r.dias_falta ? `− ${r.dias_falta} día${r.dias_falta === 1 ? '' : 's'}` : '', sumaPlus(r) ? `+ plus ${eur(sumaPlus(r))}` : ''].filter(Boolean).join(' ')
+  : r.auto ? [`Clases ${eur(sumaCuotas(r, 'clase'))}`, sumaCuotas(r, 'gasolina') ? `+ gasolina ${eur(sumaCuotas(r, 'gasolina'))}` : '', sumaPlus(r) ? `+ plus ${eur(sumaPlus(r))}` : ''].filter(Boolean).join(' ')
   : [r.tarifa ? `${horasTxt((+r.horas || 0) * 60)} × ${eur(r.tarifa)}/h` : `${horasTxt((+r.horas || 0) * 60)} · falta el precio`, sumaPlus(r) ? `+ plus ${eur(sumaPlus(r))}` : ''].filter(Boolean).join(' ');
 async function pantallaContab(params) {
   if (!veContab()) return sinPermiso();
@@ -2037,7 +2069,13 @@ async function formPagoEquipo(params) {
     pintar(cabecera(nueva ? 'Añadir persona' : r.nombre, { volver, sub: `Contabilidad · ${nombreMes(mes + '-01')}` }) + `<main class="cont"><form class="form tarjeta" id="frm">
       ${nueva ? `<div class="campo"><label for="c_nombre">Nombre *</label><input id="c_nombre" value="${esc(r.nombre)}" placeholder="María, monitor de verano…" required></div>` : ''}
       ${nueva || (manual && !r.pago) ? `<div class="campo"><label>¿Cómo cobra?</label><div class="filtros tipos-ini">${[['fija', 'Cuota fija al mes'], ['horas', 'Por horas']].map(([k, t]) => `<button type="button" data-tipo="${k}" class="${r.tipo === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>` : ''}
-      ${r.tipo === 'horas' ? `<div class="campo"><label>Precio por hora este mes</label><div class="tarifas">${TARIFAS.map((t) => `<button type="button" data-tarifa="${t}" class="${+r.tarifa === t ? 'on' : ''}" ${dis}>${eur(t)}<small>/hora</small></button>`).join('')}</div>${r.pilates ? `<div class="ayuda">Da Pilates: ${eur(TARIFA_PILATES)}/hora por defecto.</div>` : ''}</div>
+      ${r.tipo === 'horas' && r.auto ? `<div class="campo"><label>Según las alumnas de cada clase</label>
+          <div class="contab-clases">${r.cuotas.filter((l) => l.tipo === 'clase').map((l) => { const [cl, ...resto] = l.concepto.split(' · '); return `<div class="cc-l"><span><b>${esc(cl)}</b><small>${esc(resto.join(' · '))}</small></span><b>${eur(l.importe)}</b></div>`; }).join('') || '<div class="ayuda">Sin clases este mes.</div>'}</div>
+          <div class="contab-cuenta"><span>Cuota por sus clases</span><b>${eur(sumaCuotas(r, 'clase'))}</b></div></div>
+        ${r.cuotas.filter((l) => l.tipo === 'gasolina').map((l) => `<div class="contab-gas">${ico('coche', 18)}<span><b>Gasolina, aparte de la cuota</b><small>${esc(l.concepto.split(' · ').slice(1).join(' · '))}</small></span><b>${eur(l.importe)}</b></div>`).join('')}
+        <div class="contab-auto">${ico('alumnas', 14)} Cuentan las alumnas apuntadas (sin bajas) y las horas de <a href="#/horas?mes=${mes}">Horas del mes</a>. <a href="#/cuotas">Ver cuotas</a></div>
+        ${bloqueado ? '' : '<button type="button" class="btn sec" data-modo="mano">Poner un precio por hora a mano</button>'}`
+      : r.tipo === 'horas' ? `${!bloqueado && (r.lineasAuto || []).length ? '<button type="button" class="btn sec" data-modo="auto">Calcular según las alumnas</button>' : ''}<div class="campo"><label>Precio por hora este mes</label><div class="tarifas">${TARIFAS.map((t) => `<button type="button" data-tarifa="${t}" class="${+r.tarifa === t ? 'on' : ''}" ${dis}>${eur(t)}<small>/hora</small></button>`).join('')}</div>${r.pilates ? `<div class="ayuda">Da Pilates: ${eur(TARIFA_PILATES)}/hora por defecto.</div>` : ''}</div>
         ${horasAuto ? `<div class="contab-auto">${ico('clases', 14)} ${horasTxt((+r.horas || 0) * 60)} este mes, sacadas de <a href="#/horas?mes=${mes}">Horas del mes</a></div>`
           : `<div class="campo"><label for="c_horas">Horas de este mes</label><input id="c_horas" type="number" step="0.25" min="0" inputmode="decimal" value="${esc(r.horas || '')}" ${dis}></div>`}
         <div class="contab-cuenta"><span>${horasTxt((+r.horas || 0) * 60)} × ${r.tarifa ? eur(r.tarifa) : '—'}</span><b>${eur((+r.tarifa || 0) * (+r.horas || 0))}</b></div>`
@@ -2073,24 +2111,26 @@ async function formPagoEquipo(params) {
   };
   const fila = () => {
     const pl = r.pluses.filter((p) => p.importe > 0).map((p) => ({ concepto: p.concepto || 'Plus', importe: p.importe }));
-    return { mes, persona: r.persona, nombre: r.nombre, tipo: r.tipo, tarifa: r.tipo === 'horas' ? r.tarifa : null, horas: r.tipo === 'horas' ? r.horas : null,
+    const auto = r.tipo === 'horas' && r.auto ? r.cuotas.map((l) => ({ tipo: l.tipo, concepto: l.concepto, importe: l.importe })) : [];
+    return { mes, persona: r.persona, nombre: r.nombre, tipo: r.tipo, tarifa: r.tipo === 'horas' && !r.auto ? r.tarifa : null, horas: r.tipo === 'horas' ? r.horas : null,
       cuota: r.tipo === 'fija' ? r.cuota : null, horas_semana: r.tipo === 'fija' ? r.horas_semana : null, dias_semana: r.tipo === 'fija' ? r.dias_semana : null,
-      dias_falta: r.tipo === 'fija' ? r.dias_falta || 0 : 0, pluses: pl, total: totalPago({ ...r, pluses: pl }) };
+      dias_falta: r.tipo === 'fija' ? r.dias_falta || 0 : 0, pluses: auto.concat(pl), total: totalPago({ ...r, pluses: pl }) };
   };
   const guardar = async () => {
     leer();
     if (nueva) { if (!r.nombre) throw new Error('Escribe el nombre'); r.persona = 'n:' + r.nombre.toLowerCase().replace(/\s+/g, ' ').slice(0, 120); }
-    if (r.tipo === 'horas' && !r.tarifa) throw new Error('Elige el precio por hora');
+    if (r.tipo === 'horas' && !r.auto && !r.tarifa) throw new Error('Elige el precio por hora');
     if (r.tipo === 'fija' && !(r.cuota > 0)) throw new Error('Escribe la cuota del mes');
     const datos = fila();
     const g = await q(sb.from('pagos_equipo').upsert(datos, { onConflict: 'mes,persona' }).select('*').single());
-    Object.assign(r, g, { guardada: true }); return g;
+    Object.assign(r, g, { guardada: true }); separarCuotas(r); return g;
   };
   const enlazar = () => {
     const form = document.getElementById('frm');
     const ocupado = (b) => { if (b.disabled) return true; b.disabled = true; return false; };
     $app.querySelectorAll('[data-tipo]').forEach((b) => b.onclick = () => { leer(); r.tipo = b.dataset.tipo; if (r.tipo === 'fija') { r.cuota = r.cuota ?? 200; r.horas_semana = r.horas_semana ?? 8; r.dias_semana = r.dias_semana ?? 4; } pintarForm(); });
     $app.querySelectorAll('[data-tarifa]').forEach((b) => b.onclick = () => { leer(); r.tarifa = +b.dataset.tarifa; pintarForm(); });
+    $app.querySelectorAll('[data-modo]').forEach((b) => b.onclick = () => { leer(); r.auto = b.dataset.modo === 'auto'; if (r.auto) r.cuotas = r.lineasAuto || []; else if (r.tarifa == null && r.pilates) r.tarifa = TARIFA_PILATES; pintarForm(); });
     $app.querySelectorAll('[data-dias]').forEach((b) => b.onclick = () => { leer(); r.dias_falta = Math.min(31, Math.max(0, (r.dias_falta || 0) + +b.dataset.dias)); pintarForm(); });
     $app.querySelectorAll('[data-quitar]').forEach((b) => b.onclick = () => { leer(); r.pluses.splice(+b.dataset.quitar, 1); pintarForm(); });
     ['c_horas', 'c_cuota', 'c_hs', 'c_ds'].forEach((id) => { const el = document.getElementById(id); if (el) el.onchange = () => { leer(); pintarForm(); }; });

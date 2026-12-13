@@ -1282,3 +1282,14 @@ a.so-autoriz b{color:var(--gasto)}
 .neto-mens .nm-falta{font-size:12px;color:#C9BEF2;margin-top:2px}
 .mov.mov-resta{padding-left:34px;min-height:48px;background:#FBFAFD}
 .mov.mov-resta .tit{font-weight:500;font-size:13px}
+/* Contabilidad por cuotas (según alumnas de cada clase) */
+.contab-clases{display:flex;flex-direction:column;border:1px solid var(--borde);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.contab-clases .cc-l{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:#fff}
+.contab-clases .cc-l + .cc-l{border-top:1px solid var(--borde)}
+.contab-clases .cc-l span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.contab-clases .cc-l small{font-size:12.5px;color:var(--texto2)}
+.contab-clases .cc-l > b{font-family:'Sora',sans-serif;white-space:nowrap}
+.contab-gas{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:linear-gradient(135deg,#E3F4EA,#CDEBDA);color:var(--ingreso)}
+.contab-gas span{flex:1;display:flex;flex-direction:column;gap:2px;color:var(--texto)}
+.contab-gas small{font-size:12.5px;color:var(--texto2)}
+.contab-gas > b{font-family:'Sora',sans-serif;color:#1F6B49}
