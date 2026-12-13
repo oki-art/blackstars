@@ -1932,19 +1932,33 @@ const sumaPlus = (r) => (r.pluses || []).reduce((t, p) => t + (+p.importe || 0),
 const alumnasDe = (c) => +((c.inscripciones && c.inscripciones[0] && c.inscripciones[0].count) || 0);
 const precioHora = (n) => (CUOTAS.find((t) => n >= t.de && (t.a == null || n <= t.a)) || CUOTAS[0]).eur;
 const precioPilates = (n) => (n >= CUOTA_PILATES.minimo ? CUOTA_PILATES.alto : CUOTA_PILATES.normal);
+// Cada línea guarda los días calculados (n_auto) y los que se pagan (n): Raúl puede cambiar n a mano (p. ej. 10 → 7)
 function cuotasDe(x) {
   const G = {}, de = (c) => (G[c.id] = G[c.id] || { c, min: 0, n: 0 });
   Object.values(x.clases).forEach((g) => { const t = de(g.c); t.min += g.min; t.n += g.n; });
   x.extra.forEach((e) => { const t = de(e.c); t.min += e.min; t.n++; });
   const lineas = Object.values(G).sort((a, b) => ordenClase(a.c) - ordenClase(b.c)).map(({ c, min, n }) => {
-    const al = alumnasDe(c), txtAl = `${al} alumna${al === 1 ? '' : 's'}`;
-    if (c.privada) { const pr = precioPilates(al); return { tipo: 'clase', concepto: `${c.nombre} · ${txtAl} · ${n} clase${n === 1 ? '' : 's'} × ${eur(pr)}`, importe: n * pr }; }
-    const pr = precioHora(al); return { tipo: 'clase', concepto: `${c.nombre} · ${txtAl} · ${horasTxt(min)} × ${eur(pr)}/h`, importe: Math.round(min / 60 * pr * 100) / 100 };
+    const al = alumnasDe(c), pil = !!c.privada;
+    return lineaCuota({ tipo: 'clase', clase_id: c.id, nombre: c.nombre, alumnas: al, pil, precio: pil ? precioPilates(al) : precioHora(al), dur: n ? Math.round(min / n) : 0, n_auto: n, n });
   });
   const dias = x.diasPil ? x.diasPil.size : 0;
-  if (dias) lineas.push({ tipo: 'gasolina', concepto: `Gasolina · ${dias} día${dias === 1 ? '' : 's'} × ${eur(CUOTA_PILATES.gasolina)}`, importe: dias * CUOTA_PILATES.gasolina });
+  if (dias) lineas.push(lineaCuota({ tipo: 'gasolina', precio: CUOTA_PILATES.gasolina, n_auto: dias, n: dias }));
   return lineas;
 }
+// Recalcula el texto y el importe de una línea con sus días
+function lineaCuota(l) {
+  const n = Math.max(0, +l.n || 0), dd = `${n} día${n === 1 ? '' : 's'}`;
+  if (l.tipo === 'gasolina') return { ...l, n, importe: n * l.precio, concepto: `Gasolina · ${dd} × ${eur(l.precio)}` };
+  const txtAl = `${l.alumnas} alumna${l.alumnas === 1 ? '' : 's'}`;
+  if (l.pil) return { ...l, n, importe: n * l.precio, concepto: `${l.nombre} · ${txtAl} · ${dd} × ${eur(l.precio)}` };
+  const min = n * (+l.dur || 0);
+  return { ...l, n, importe: Math.round(min / 60 * l.precio * 100) / 100, concepto: `${l.nombre} · ${txtAl} · ${dd} · ${horasTxt(min)} × ${eur(l.precio)}/h` };
+}
+// Días cambiados a mano y guardados: se respetan al volver a calcular
+const aplicarDiasGuardados = (vivas, guardadas) => vivas.map((l) => {
+  const g = (guardadas || []).find((x) => x.tipo === l.tipo && (l.tipo === 'gasolina' || x.clase_id === l.clase_id));
+  return g && g.n != null && g.n !== g.n_auto ? lineaCuota({ ...l, n: g.n }) : l;
+});
 const sumaCuotas = (r, tipo) => (r.cuotas || []).filter((l) => !tipo || l.tipo === tipo).reduce((t, l) => t + (+l.importe || 0), 0);
 // Lo guardado mezcla en pluses las líneas automáticas (con tipo) y los pluses a mano: se separan al leer
 const separarCuotas = (r) => { const all = r.pluses || []; r.cuotas = all.filter((p) => p.tipo); r.pluses = all.filter((p) => !p.tipo); return r; };
@@ -1981,7 +1995,7 @@ async function datosContab(mes) {
     if (r.tipo === 'horas') {
       if (r.caja_id) r.auto = r.cuotas.length > 0;
       else if (r.guardada && r.tarifa != null) r.auto = false;
-      else { r.auto = true; r.cuotas = r.lineasAuto; }
+      else { r.auto = true; r.cuotas = aplicarDiasGuardados(r.lineasAuto, r.guardada ? r.cuotas : []); }
     }
     P.set(x.k, r);
   });
@@ -2063,6 +2077,8 @@ async function formPagoEquipo(params) {
   const manual = nueva || r.persona.startsWith('n:');   // sin horas automáticas: se escriben a mano
   const bloqueado = !ed || !!r.pago;
   const dis = bloqueado ? 'disabled' : '';
+  // − días + de cada clase (y de la gasolina); se ve cuántos salían solos
+  const stepDias = (i, l) => `<button type="button" data-ldias="${i}" data-d="-1" ${dis} aria-label="Un día menos">−</button><b>${l.n}</b><span>día${l.n === 1 ? '' : 's'}</span><button type="button" data-ldias="${i}" data-d="1" ${dis} aria-label="Un día más">+</button>${l.n !== l.n_auto ? `<em>Salían ${l.n_auto}${bloqueado ? '' : ` · <a href="#" data-lreset="${i}">volver a ${l.n_auto}</a>`}</em>` : ''}`;
   const pintarForm = () => {
     r.total = totalPago(r);
     const horasAuto = r.tipo === 'horas' && !manual;
@@ -2070,10 +2086,12 @@ async function formPagoEquipo(params) {
       ${nueva ? `<div class="campo"><label for="c_nombre">Nombre *</label><input id="c_nombre" value="${esc(r.nombre)}" placeholder="María, monitor de verano…" required></div>` : ''}
       ${nueva || (manual && !r.pago) ? `<div class="campo"><label>¿Cómo cobra?</label><div class="filtros tipos-ini">${[['fija', 'Cuota fija al mes'], ['horas', 'Por horas']].map(([k, t]) => `<button type="button" data-tipo="${k}" class="${r.tipo === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>` : ''}
       ${r.tipo === 'horas' && r.auto ? `<div class="campo"><label>Según las alumnas de cada clase</label>
-          <div class="contab-clases">${r.cuotas.filter((l) => l.tipo === 'clase').map((l) => { const [cl, ...resto] = l.concepto.split(' · '); return `<div class="cc-l"><span><b>${esc(cl)}</b><small>${esc(resto.join(' · '))}</small></span><b>${eur(l.importe)}</b></div>`; }).join('') || '<div class="ayuda">Sin clases este mes.</div>'}</div>
+          <div class="contab-clases">${r.cuotas.map((l, i) => l.tipo !== 'clase' ? '' : l.n_auto == null ? (() => { const [cl, ...resto] = l.concepto.split(' · '); return `<div class="cc-l"><span><b>${esc(cl)}</b><small>${esc(resto.join(' · '))}</small></span><b>${eur(l.importe)}</b></div>`; })()
+            : `<div class="cc-l"><span><b>${esc(l.nombre)}</b><small>${l.alumnas} alumna${l.alumnas === 1 ? '' : 's'} · ${l.pil ? eur(l.precio) + ' por clase' : eur(l.precio) + '/h · ' + horasTxt(l.n * l.dur)}</small>
+                <span class="cc-dias">${stepDias(i, l)}</span></span><b>${eur(l.importe)}</b></div>`).join('') || '<div class="ayuda">Sin clases este mes.</div>'}</div>
           <div class="contab-cuenta"><span>Cuota por sus clases</span><b>${eur(sumaCuotas(r, 'clase'))}</b></div></div>
-        ${r.cuotas.filter((l) => l.tipo === 'gasolina').map((l) => `<div class="contab-gas">${ico('coche', 18)}<span><b>Gasolina, aparte de la cuota</b><small>${esc(l.concepto.split(' · ').slice(1).join(' · '))}</small></span><b>${eur(l.importe)}</b></div>`).join('')}
-        <div class="contab-auto">${ico('alumnas', 14)} Cuentan las alumnas apuntadas (sin bajas) y las horas de <a href="#/horas?mes=${mes}">Horas del mes</a>. <a href="#/cuotas">Ver cuotas</a></div>
+        ${r.cuotas.map((l, i) => l.tipo !== 'gasolina' ? '' : `<div class="contab-gas">${ico('coche', 18)}<span><b>Gasolina, aparte de la cuota</b><small>${eur(l.precio)} por día</small>${l.n_auto != null ? `<span class="cc-dias">${stepDias(i, l)}</span>` : `<small>${esc(l.concepto.split(' · ').slice(1).join(' · '))}</small>`}</span><b>${eur(l.importe)}</b></div>`).join('')}
+        <div class="contab-auto">${ico('alumnas', 14)} Cuentan las alumnas apuntadas (sin bajas). Los días salen de <a href="#/horas?mes=${mes}">Horas del mes</a>; cámbialos con − y + si este mes son menos. <a href="#/cuotas">Ver cuotas</a></div>
         ${bloqueado ? '' : '<button type="button" class="btn sec" data-modo="mano">Poner un precio por hora a mano</button>'}`
       : r.tipo === 'horas' ? `${!bloqueado && (r.lineasAuto || []).length ? '<button type="button" class="btn sec" data-modo="auto">Calcular según las alumnas</button>' : ''}<div class="campo"><label>Precio por hora este mes</label><div class="tarifas">${TARIFAS.map((t) => `<button type="button" data-tarifa="${t}" class="${+r.tarifa === t ? 'on' : ''}" ${dis}>${eur(t)}<small>/hora</small></button>`).join('')}</div>${r.pilates ? `<div class="ayuda">Da Pilates: ${eur(TARIFA_PILATES)}/hora por defecto.</div>` : ''}</div>
         ${horasAuto ? `<div class="contab-auto">${ico('clases', 14)} ${horasTxt((+r.horas || 0) * 60)} este mes, sacadas de <a href="#/horas?mes=${mes}">Horas del mes</a></div>`
@@ -2111,7 +2129,7 @@ async function formPagoEquipo(params) {
   };
   const fila = () => {
     const pl = r.pluses.filter((p) => p.importe > 0).map((p) => ({ concepto: p.concepto || 'Plus', importe: p.importe }));
-    const auto = r.tipo === 'horas' && r.auto ? r.cuotas.map((l) => ({ tipo: l.tipo, concepto: l.concepto, importe: l.importe })) : [];
+    const auto = r.tipo === 'horas' && r.auto ? r.cuotas.map((l) => ({ ...l })) : [];
     return { mes, persona: r.persona, nombre: r.nombre, tipo: r.tipo, tarifa: r.tipo === 'horas' && !r.auto ? r.tarifa : null, horas: r.tipo === 'horas' ? r.horas : null,
       cuota: r.tipo === 'fija' ? r.cuota : null, horas_semana: r.tipo === 'fija' ? r.horas_semana : null, dias_semana: r.tipo === 'fija' ? r.dias_semana : null,
       dias_falta: r.tipo === 'fija' ? r.dias_falta || 0 : 0, pluses: auto.concat(pl), total: totalPago({ ...r, pluses: pl }) };
@@ -2130,6 +2148,8 @@ async function formPagoEquipo(params) {
     const ocupado = (b) => { if (b.disabled) return true; b.disabled = true; return false; };
     $app.querySelectorAll('[data-tipo]').forEach((b) => b.onclick = () => { leer(); r.tipo = b.dataset.tipo; if (r.tipo === 'fija') { r.cuota = r.cuota ?? 200; r.horas_semana = r.horas_semana ?? 8; r.dias_semana = r.dias_semana ?? 4; } pintarForm(); });
     $app.querySelectorAll('[data-tarifa]').forEach((b) => b.onclick = () => { leer(); r.tarifa = +b.dataset.tarifa; pintarForm(); });
+    $app.querySelectorAll('[data-ldias]').forEach((b) => b.onclick = () => { leer(); const i = +b.dataset.ldias, l = r.cuotas[i]; r.cuotas[i] = lineaCuota({ ...l, n: Math.min(31, Math.max(0, l.n + +b.dataset.d)) }); pintarForm(); });
+    $app.querySelectorAll('[data-lreset]').forEach((a) => a.onclick = (ev) => { ev.preventDefault(); leer(); const i = +a.dataset.lreset, l = r.cuotas[i]; r.cuotas[i] = lineaCuota({ ...l, n: l.n_auto }); pintarForm(); });
     $app.querySelectorAll('[data-modo]').forEach((b) => b.onclick = () => { leer(); r.auto = b.dataset.modo === 'auto'; if (r.auto) r.cuotas = r.lineasAuto || []; else if (r.tarifa == null && r.pilates) r.tarifa = TARIFA_PILATES; pintarForm(); });
     $app.querySelectorAll('[data-dias]').forEach((b) => b.onclick = () => { leer(); r.dias_falta = Math.min(31, Math.max(0, (r.dias_falta || 0) + +b.dataset.dias)); pintarForm(); });
     $app.querySelectorAll('[data-quitar]').forEach((b) => b.onclick = () => { leer(); r.pluses.splice(+b.dataset.quitar, 1); pintarForm(); });
