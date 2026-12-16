@@ -49,7 +49,7 @@ const MODULOS = [
   ['alumnas', 'Alumnas'], ['profesoras', 'Profesoras'], ['clases', 'Clases'],
   ['inscripciones', 'Inscripciones'], ['incidencias', 'Incidencias'], ['normas', 'Normas'],
   ['caja', 'Caja'], ['eventos', 'Eventos'], ['formularios', 'Formularios'],
-  ['escuelas_amigas', 'Escuelas amigas'], ['logros', 'Logros'], ['iniciativas', 'Iniciativas'], ['documentos', 'Documentos'], ['pilates', 'Pilates (clase privada)'], ['contabilidad', 'Contabilidad (pagos al equipo)'], ['limpieza', 'Limpieza (lista e inventario)'], ['limpieza_informe', 'Limpieza: recibir el informe'], ['agenda', 'Agenda (temas importantes)'], ['sorteos', 'Sorteo de entradas: apuntar'], ['sorteos_sortear', 'Sorteo de entradas: cerrar y sortear'], ['cuotas', 'Cuotas profesoras (precio por hora)']
+  ['escuelas_amigas', 'Escuelas amigas'], ['logros', 'Logros'], ['iniciativas', 'Iniciativas'], ['documentos', 'Documentos'], ['pilates', 'Pilates (clase privada)'], ['contabilidad', 'Contabilidad (pagos al equipo)'], ['limpieza', 'Limpieza (lista e inventario)'], ['limpieza_informe', 'Limpieza: recibir el informe'], ['agenda', 'Agenda (temas importantes)'], ['sorteos', 'Sorteo de entradas: apuntar'], ['sorteos_sortear', 'Sorteo de entradas: cerrar y sortear'], ['cuotas', 'Cuotas profesoras (precio por hora)'], ['escaleta', 'Escaleta de la gala']
 ];
 const DIAS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const DIAS_C = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -609,14 +609,14 @@ async function salirVerComo() {
 // "Solo lo suyo" en Iniciativas no hace a nadie profesora: recepción propone ideas y ve las suyas
 // Papel que se enseña en la insignia: Profesora, Gestión (casi todo editable, o recepción con la caja abierta) o Equipo
 const papel = (per) => esProfesora(per) ? 'Profesora'
-  : MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas'].includes(m)).every(([m]) => per[m] && per[m].puede_escribir) ? 'Gestión'
+  : MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas', 'escaleta'].includes(m)).every(([m]) => per[m] && per[m].puede_escribir) ? 'Gestión'
   : per.caja && per.caja.puede_escribir ? 'Gestión' : 'Equipo';
 const esProfesora = (permisos) => Object.entries(permisos).some(([m, p]) => p && p.solo_propias && m !== 'iniciativas');
 const PLANTILLAS = {
   profesora: { nombre: 'Profesora', solo: true, mods: PERMISOS_PROFE },
   caja: { nombre: 'Caja y recepción', solo: false, soloEn: ['iniciativas'], mods: { caja: 2, alumnas: 2, inscripciones: 2, clases: 1, formularios: 1, normas: 1, eventos: 1, iniciativas: 2 } },
   // Documentos, Pilates, Contabilidad y Limpieza no van en ninguna plantilla: solo los da la administración a mano
-  gestion: { nombre: 'Gestión', solo: false, mods: Object.fromEntries(MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas'].includes(m)).map(([m]) => [m, 2])) }
+  gestion: { nombre: 'Gestión', solo: false, mods: Object.fromEntries(MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas', 'escaleta'].includes(m)).map(([m]) => [m, 2])) }
 };
 const filasPlantilla = (t, perfil_id) => Object.entries(t.mods).map(([m, n]) => ({ ...(perfil_id ? { perfil_id } : {}), modulo: m, puede_ver: true, puede_escribir: n > 1, solo_propias: t.solo || (t.soloEn || []).includes(m) }));
 function resumenPersona(p, filas) {
@@ -3539,6 +3539,68 @@ async function formProfesora(id) {
 }
 
 /* ---------- eventos ---------- */
+/* ---------- Escaleta de la gala de Navidad (orden de salida) ----------
+   Solo la ven la administración y quien tenga el permiso "Escaleta de la gala" (Equipo y permisos).
+   Los números son los de cada pista (no hay 7 y el 11 sale antes que el 10). Entre número y número hay
+   unos 10 s de cruce: no salen en la lista, pero se suman al total de arriba. */
+const ESCALETA = {
+  titulo: 'Escaleta gala de Navidad', cruce: 10,
+  numeros: [
+    { n: 1, voz: 1, p: ['Voz en off', '*Opening', ''], d: '1:06' },
+    { n: 2, p: ['Conchy', '*Sia', 'Actuación'], d: '2:48' },
+    { n: 3, voz: 1, p: ['Voz en off', '*Duende', 'Polvo mágico'], d: '0:46' },
+    { n: 4, p: ['Mixdance', '*Oh Santa', 'Navidad'], d: '3:32' },
+    { n: 5, p: ['Comercial', '*She did it again', 'Silvia'], d: '3:03' },
+    { n: 6, p: ['Ana', '*Law Hobna Ghalta', 'Actuación'], d: '3:07' },
+    { n: 8, voz: 1, p: ['Voz en off', '*Duende', 'Regalos'], d: '0:45' },
+    { n: 9, p: ['Stardance', '*Navidad', 'Conchy'], d: '2:03' },
+    { n: 11, p: ['Mixdance', '*Pa ti toa', 'Ana'], d: '2:26' },
+    { n: 10, p: ['', '*Silvia', 'Actuación'], d: '1:13' },
+    { n: 12, voz: 1, p: ['Voz en off', '*Duende', 'Estrella mágica'], d: '1:02' },
+    { n: 13, p: ['Comercial', '*Last Christmas', 'Navidad'], d: '3:24' },
+    { n: 14, p: ['Stardance', '*No Navidad', 'Conchy'], d: '3:16' }
+  ]
+};
+function datosEscaleta() {
+  const seg = (t) => { const [m, x] = t.split(':').map(Number); return m * 60 + x; };
+  const mmss = (t) => Math.floor(t / 60) + ':' + pad(t % 60);
+  const minSeg = (t) => `${Math.floor(t / 60)} min` + (t % 60 ? ` ${t % 60} s` : '');
+  let acc = 0;
+  const filas = ESCALETA.numeros.map((x) => { const r = { ...x, entra: mmss(acc) }; acc += seg(x.d); return r; });
+  const cruces = (filas.length - 1) * ESCALETA.cruce;
+  const voces = filas.filter((x) => x.voz).length;
+  return { filas, total: minSeg(acc + cruces), musica: minSeg(acc), cruces: minSeg(cruces), nCruces: filas.length - 1, voces, actuaciones: filas.length - voces };
+}
+function htmlFilasEscaleta(d) {
+  // Cada parte con su punto pegado detrás (así el punto nunca empieza una línea en el móvil)
+  const ult = (p) => p.reduce((k, t, i) => t !== '' ? i : k, -1);
+  const parte = (t, i, p) => t === '' ? '<u class="vacia"></u>' : `<u>${t[0] === '*' ? `<b>${esc(t.slice(1))}</b>` : esc(t)}${i < ult(p) ? '<i> ·</i>' : ''}</u>`;
+  return `<div class="esc-cols"><span>Nº</span><span>Número</span><span>Entra</span><span>Dura</span></div>
+    <ol class="esc-lista">${d.filas.map((x) => `<li class="${x.voz ? 'voz' : ''}"><span class="esc-n">${x.n}</span><span class="esc-txt">${x.p.map(parte).join(' ')}</span><span class="esc-t esc-ini">${x.entra}</span><span class="esc-t esc-dur">${x.d}</span></li>`).join('')}</ol>
+    <div class="esc-ley"><span><i class="esc-sw l"></i>Voz en off</span><span><i class="esc-sw"></i>Actuación</span><span>Entra = minuto en que empieza, desde el Opening y sin los cruces</span></div>`;
+}
+async function pantallaEscaleta() {
+  if (!puedeVer('escaleta')) return sinPermiso();
+  const d = datosEscaleta();
+  pintar(cabecera('Escaleta', { volver: '#/eventos', sub: 'Gala de Navidad · orden de salida' }) + `<main class="cont esc">
+    <div class="esc-tot"><div><b>${d.total}</b><span>en total</span></div><p>${d.filas.length} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off<br>${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</p></div>
+    ${htmlFilasEscaleta(d)}
+    <button class="btn pri ancho" id="esc-pdf">${ico('bajar')} Descargar PDF</button>
+  </main>`, 'mas');
+  document.getElementById('esc-pdf').onclick = () => imprimirEscaleta(d);
+}
+function imprimirEscaleta(d) {
+  const div = document.createElement('div'); div.id = 'impresion'; div.className = 'esc-print';
+  div.innerHTML = `<header class="im-cab"><img src="icons/logo.png" alt=""><div class="im-t"><div class="im-k">Academia Blackstars · Gala de Navidad</div><h1>Escaleta de la gala</h1><div class="im-s">${d.filas.length} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off · ${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</div></div><div class="esc-im-tot"><b>${d.total}</b><span>en total</span></div></header>
+    <div class="esc">${htmlFilasEscaleta(d)}</div>`;
+  document.getElementById('impresion')?.remove(); document.body.appendChild(div);
+  const titulo = document.title; document.title = ESCALETA.titulo;   // nombre del PDF al guardarlo
+  const fin = () => { document.title = titulo; div.remove(); window.removeEventListener('afterprint', fin); };
+  window.addEventListener('afterprint', fin);
+  const img = div.querySelector('img');
+  const ir = () => setTimeout(() => window.print(), 50);
+  img.complete ? ir() : (img.onload = img.onerror = ir);
+}
 async function pantallaEventos(params) {
   if (!puedeVer('eventos')) return sinPermiso();
   const f = params.get('f') || 'proximos', hoy = hoyISO();
@@ -3546,6 +3608,7 @@ async function pantallaEventos(params) {
   r = f === 'proximos' ? r.gte('fecha', hoy).order('fecha') : r.lt('fecha', hoy).order('fecha', { ascending: false });
   const l = await q(r);
   pintar(cabecera('Eventos', { volver: volverDe('eventos'), sub: 'Talleres, shows y fiestas' }) + `<main class="cont">
+    ${puedeVer('escaleta') ? `<a href="#/escaleta" class="mini-lista mini-cuotas esc-acceso"><span class="ico-caja">${ico('evento', 22)}</span><span class="ml-t"><b>Escaleta gala de Navidad</b><span>Orden de salida y tiempos</span></span>${ico('sig', 18)}</a>` : ''}
     <div class="filtros">${[['proximos', 'Próximos'], ['pasados', 'Pasados']].map(([k, t]) => `<button data-ir="#/eventos?f=${k}" class="${f === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="lista">${l.map((e) => fila({ href: `#/evento/${e.id}`, ini: aFecha(e.fecha).getDate(), tit: e.titulo, det: esc([fechaCorta(e.fecha), hora(e.hora), e.lugar].filter(Boolean).join(' · ')),
       der: `<span class="chip mor">${e.inscripciones_evento && e.inscripciones_evento[0] ? e.inscripciones_evento[0].count : 0}</span>` })).join('') || vacio(f === 'proximos' ? 'No hay eventos próximos.' : 'No hay eventos pasados.')}</div>
@@ -5963,6 +6026,7 @@ async function router() {
       case 'profesoras': return await pantallaProfesoras();
       case 'profesora': return await formProfesora(p[1] === 'nueva' ? null : p[1]);
       case 'eventos': return await pantallaEventos(params);
+      case 'escaleta': return await pantallaEscaleta();
       case 'reserva': return await formReserva(params);
       case 'articulo': return await formArticulo(params, p[1] === 'nuevo' ? null : p[1]);
       case 'evento':
