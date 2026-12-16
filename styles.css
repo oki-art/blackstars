@@ -1301,3 +1301,55 @@ a.so-autoriz b{color:var(--gasto)}
 .cc-dias em{flex-basis:100%;font-style:normal;font-size:12.5px;color:#9A6326}
 .cc-dias em a{color:var(--morado2);font-weight:700}
 .contab-gas .cc-dias > span{flex:none}
+
+/* Escaleta de la gala (Eventos › Escaleta gala de Navidad): voces en off en lila, actuaciones en blanco */
+.esc-acceso{margin-bottom:12px}
+.esc-tot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;background:#fff;border:1px solid rgba(70,55,140,.12);border-radius:18px;padding:14px 16px;margin-bottom:14px;box-shadow:0 8px 20px rgba(90,59,196,.08)}
+.esc-tot b{display:block;font-family:'Sora',sans-serif;font-size:24px;color:#5A3BC4;line-height:1.1;white-space:nowrap}
+.esc-tot div span{font-size:13px;color:var(--texto2)}
+.esc-tot p{margin:0;font-size:13px;color:var(--texto2);line-height:1.45}
+.esc-cols,.esc-lista li{display:grid;grid-template-columns:38px minmax(0,1fr) 44px 44px;gap:8px;align-items:center}
+.esc-cols{font-size:12px;font-weight:700;color:var(--texto2);padding:0 14px 6px 6px}
+.esc-cols span:nth-child(n+3){text-align:right}
+.esc-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.esc-lista li{background:#fff;border:1.5px solid #E2DCF0;border-radius:24px;min-height:54px;padding:7px 14px 7px 7px;break-inside:avoid}
+.esc-n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-family:'Sora',sans-serif;font-weight:800;font-size:15px;background:#EFE9FD;color:#5A3BC4}
+.esc-txt{display:flex;flex-wrap:wrap;gap:0 6px;font-size:15.5px;line-height:1.35;color:var(--negro)}
+.esc-txt u{text-decoration:none;white-space:nowrap}
+.esc-txt i{font-style:normal;color:#B3A9D6}
+.esc-txt u.vacia{display:none}
+.esc-t{text-align:right;font-variant-numeric:tabular-nums}
+.esc-ini{font-size:12.5px;color:var(--texto2)}
+.esc-dur{font-weight:700;font-size:15px}
+.esc-lista li.voz{background:#7650E0;border-color:#7650E0}
+.esc-lista li.voz .esc-n{background:#fff}
+.esc-lista li.voz .esc-txt,.esc-lista li.voz .esc-dur{color:#fff}
+.esc-lista li.voz .esc-txt i{color:#CDBEFF}
+.esc-lista li.voz .esc-ini{color:#E4DBFF}
+.esc-ley{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--texto2);margin:14px 0 18px}
+.esc-ley span{display:flex;align-items:center;gap:7px}
+.esc-sw{width:22px;height:13px;border-radius:99px;border:1.5px solid #E2DCF0;background:#fff}
+.esc-sw.l{background:#7650E0;border-color:#7650E0}
+
+@media print{
+  #impresion.esc-print .im-cab{margin-bottom:12px}
+  #impresion.esc-print .im-t{flex:1}
+  .esc-im-tot{text-align:right}
+  .esc-im-tot b{display:block;font-family:'Sora',sans-serif;font-size:20pt;color:#5A3BC4;white-space:nowrap}
+  .esc-im-tot span{font-size:8.5pt;color:#6B6881}
+  #impresion.esc-print .esc-cols,#impresion.esc-print .esc-lista li{grid-template-columns:34px minmax(0,1fr) 44px 44px;gap:10px}
+  #impresion.esc-print .esc-lista{gap:6px}
+  #impresion.esc-print .esc-lista li{border-radius:999px;min-height:0;padding:5px 14px 5px 5px}
+  #impresion.esc-print .esc-n{width:30px;height:30px;font-size:11pt}
+  #impresion.esc-print .esc-txt u{white-space:normal}
+  #impresion.esc-print .esc-txt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:8px;text-align:center;font-size:11.5pt;color:#1F1D2B}
+  #impresion.esc-print .esc-txt i{display:none}
+  #impresion.esc-print .esc-txt u.vacia{display:block}
+  #impresion.esc-print .esc-cols{font-size:8.5pt;color:#6B6881}
+  #impresion.esc-print .esc-cols span:nth-child(2){text-align:center}
+  #impresion.esc-print .esc-ini{font-size:9pt;color:#6B6881}
+  #impresion.esc-print .esc-dur{font-size:11pt}
+  #impresion.esc-print li.voz .esc-txt,#impresion.esc-print li.voz .esc-dur{color:#fff}
+  #impresion.esc-print li.voz .esc-ini{color:#E4DBFF}
+  #impresion.esc-print .esc-ley{font-size:8.5pt}
+}
