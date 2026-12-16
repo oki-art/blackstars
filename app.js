@@ -3546,19 +3546,19 @@ async function formProfesora(id) {
 const ESCALETA = {
   titulo: 'Escaleta gala de Navidad', cruce: 10,
   numeros: [
-    { n: 1, voz: 1, p: ['Voz en off', '*Opening', ''], d: '1:06' },
-    { n: 2, p: ['Conchy', '*Sia', 'Actuación'], d: '2:48' },
-    { n: 3, voz: 1, p: ['Voz en off', '*Duende', 'Polvo mágico'], d: '0:46' },
-    { n: 4, p: ['Mixdance', '*Oh Santa', 'Navidad'], d: '3:32' },
-    { n: 5, p: ['Comercial', '*She did it again', 'Silvia'], d: '3:03' },
-    { n: 6, p: ['Ana', '*Law Hobna Ghalta', 'Actuación'], d: '3:07' },
-    { n: 8, voz: 1, p: ['Voz en off', '*Duende', 'Regalos'], d: '0:45' },
-    { n: 9, p: ['Stardance', '*Navidad', 'Conchy'], d: '2:03' },
-    { n: 11, p: ['Mixdance', '*Pa ti toa', 'Ana'], d: '2:26' },
-    { n: 10, p: ['', '*Silvia', 'Actuación'], d: '1:13' },
-    { n: 12, voz: 1, p: ['Voz en off', '*Duende', 'Estrella mágica'], d: '1:02' },
-    { n: 13, p: ['Comercial', '*Last Christmas', 'Navidad'], d: '3:24' },
-    { n: 14, p: ['Stardance', '*No Navidad', 'Conchy'], d: '3:16' }
+    { n: 1, voz: 1, p: ['Voz en off', '*Opening', ''], d: '1:06', a: ['Sala a oscuras, cenital azul al centro', 'Pista 1 entera', 'Telón cerrado'] },
+    { n: 2, p: ['Conchy', '*Sia', 'Actuación'], d: '2:48', a: ['Foco blanco solo a Conchy', 'Micro inalámbrico abierto', 'Conchy entra por la izquierda'] },
+    { n: 3, voz: 1, p: ['Voz en off', '*Duende', 'Polvo mágico'], d: '0:46', a: ['Luces apagadas y un foco que juega con el público o el escenario', 'Pista de la voz en off', 'Escenario vacío'] },
+    { n: 4, p: ['Mixdance', '*Oh Santa', 'Navidad'], d: '3:32', a: ['Luces cálidas', 'Pista entera', 'Entran con la música'] },
+    { n: 5, p: ['Comercial', '*She did it again', 'Silvia'], d: '3:03', a: ['Luces de colores (música movida)', 'Pista 5', 'Entran al escenario y se lanza la música'] },
+    { n: 6, p: ['Ana', '*Law Hobna Ghalta', 'Actuación'], d: '3:07', a: ['Luces rojas y blancas', 'Pista entera', 'Se coloca y entra la música'] },
+    { n: 8, voz: 1, p: ['Voz en off', '*Duende', 'Regalos'], d: '0:45', a: ['Luces apagadas y un foco que juega con el público o el escenario', 'Pista de la voz en off', 'Escenario vacío'] },
+    { n: 9, p: ['Stardance', '*Navidad', 'Conchy'], d: '2:03', a: ['Luces cálidas: blanco, rojo y amarillo', 'Pista 9', 'Entran las niñas y, cuando están colocadas, se lanza la música'] },
+    { n: 11, p: ['Mixdance', '*Pa ti toa', 'Ana'], d: '2:26', a: ['Luces de colores', 'Pista entera', 'Se colocan y entra la música'] },
+    { n: 10, p: ['', '*Silvia', 'Actuación'], d: '1:13', a: ['Luces de colores', 'Pista 10', 'Entra Silvia y, cuando está colocada, se lanza la música'] },
+    { n: 12, voz: 1, p: ['Voz en off', '*Duende', 'Estrella mágica'], d: '1:02', a: ['Luces apagadas y un foco que juega con el público o el escenario', 'Pista de la voz en off', 'Escenario vacío'] },
+    { n: 13, p: ['Comercial', '*Last Christmas', 'Navidad'], d: '3:24', a: ['Luces cálidas: amarillo, rojo y blanco', 'Pista 13', 'Entran al escenario y se lanza la música'] },
+    { n: 14, p: ['Stardance', '*No Navidad', 'Conchy'], d: '3:16', a: ['Luces de colores (música movida)', 'Pista 14', 'Entran las niñas y, cuando están colocadas, se lanza la música'] }
   ]
 };
 function datosEscaleta() {
@@ -3571,30 +3571,31 @@ function datosEscaleta() {
   const voces = filas.filter((x) => x.voz).length;
   return { filas, total: minSeg(acc + cruces), musica: minSeg(acc), cruces: minSeg(cruces), nCruces: filas.length - 1, voces, actuaciones: filas.length - voces };
 }
-function htmlFilasEscaleta(d) {
+function htmlFilasEscaleta(d, notas = false) {
   // Cada parte con su punto pegado detrás (así el punto nunca empieza una línea en el móvil)
   const ult = (p) => p.reduce((k, t, i) => t !== '' ? i : k, -1);
   const parte = (t, i, p) => t === '' ? '<u class="vacia"></u>' : `<u>${t[0] === '*' ? `<b>${esc(t.slice(1))}</b>` : esc(t)}${i < ult(p) ? '<i> ·</i>' : ''}</u>`;
   return `<div class="esc-cols"><span>Nº</span><span>Número</span><span>Entra</span><span>Dura</span></div>
-    <ol class="esc-lista">${d.filas.map((x) => `<li class="${x.voz ? 'voz' : ''}"><span class="esc-n">${x.n}</span><span class="esc-txt">${x.p.map(parte).join(' ')}</span><span class="esc-t esc-ini">${x.entra}</span><span class="esc-t esc-dur">${x.d}</span></li>`).join('')}</ol>
+    <ol class="esc-lista">${d.filas.map((x) => `<li class="${x.voz ? 'voz' : ''}"><span class="esc-n">${x.n}</span><span class="esc-txt">${x.p.map(parte).join(' ')}</span><span class="esc-t esc-ini">${x.entra}</span><span class="esc-t esc-dur">${x.d}</span></li>${notas ? `<li class="esc-notas">${['Luces', 'Sonido', 'Escenario'].map((t, i) => `<div><b>${t}</b><span>${esc((x.a || [])[i] || '—')}</span></div>`).join('')}</li>` : ''}`).join('')}</ol>
     <div class="esc-ley"><span><i class="esc-sw l"></i>Voz en off</span><span><i class="esc-sw"></i>Actuación</span><span>Entra = minuto en que empieza, desde el Opening y sin los cruces</span></div>`;
 }
-async function pantallaEscaleta() {
+async function pantallaEscaleta(params) {
   if (!puedeVer('escaleta')) return sinPermiso();
-  const d = datosEscaleta();
+  const d = datosEscaleta(), notas = params && params.get('v') === 'notas';
   pintar(cabecera('Escaleta', { volver: '#/eventos', sub: 'Gala de Navidad · orden de salida' }) + `<main class="cont esc">
+    <div class="filtros">${[['', 'Solo el orden'], ['notas', 'Con anotaciones']].map(([k, t]) => `<button data-ir="#/escaleta${k ? '?v=' + k : ''}" class="${(k === 'notas') === notas ? 'on' : ''}">${t}</button>`).join('')}</div>
     <div class="esc-tot"><div><b>${d.total}</b><span>en total</span></div><p>${d.filas.length} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off<br>${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</p></div>
-    ${htmlFilasEscaleta(d)}
+    ${htmlFilasEscaleta(d, notas)}
     <button class="btn pri ancho" id="esc-pdf">${ico('bajar')} Descargar PDF</button>
   </main>`, 'mas');
-  document.getElementById('esc-pdf').onclick = () => imprimirEscaleta(d);
+  document.getElementById('esc-pdf').onclick = () => imprimirEscaleta(d, notas);
 }
-function imprimirEscaleta(d) {
+function imprimirEscaleta(d, notas = false) {
   const div = document.createElement('div'); div.id = 'impresion'; div.className = 'esc-print';
-  div.innerHTML = `<header class="im-cab"><img src="icons/logo.png" alt=""><div class="im-t"><div class="im-k">Academia Blackstars · Gala de Navidad</div><h1>Escaleta de la gala</h1><div class="im-s">${d.filas.length} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off · ${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</div></div><div class="esc-im-tot"><b>${d.total}</b><span>en total</span></div></header>
-    <div class="esc">${htmlFilasEscaleta(d)}</div>`;
+  div.innerHTML = `<header class="im-cab"><img src="icons/logo.png" alt=""><div class="im-t"><div class="im-k">Academia Blackstars · Gala de Navidad</div><h1>${notas ? 'Escaleta con anotaciones' : 'Escaleta de la gala'}</h1><div class="im-s">${d.filas.length} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off · ${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</div></div><div class="esc-im-tot"><b>${d.total}</b><span>en total</span></div></header>
+    <div class="esc">${htmlFilasEscaleta(d, notas)}</div>`;
   document.getElementById('impresion')?.remove(); document.body.appendChild(div);
-  const titulo = document.title; document.title = ESCALETA.titulo;   // nombre del PDF al guardarlo
+  const titulo = document.title; document.title = ESCALETA.titulo + (notas ? ' - con anotaciones' : '');   // nombre del PDF al guardarlo
   const fin = () => { document.title = titulo; div.remove(); window.removeEventListener('afterprint', fin); };
   window.addEventListener('afterprint', fin);
   const img = div.querySelector('img');
@@ -6026,7 +6027,7 @@ async function router() {
       case 'profesoras': return await pantallaProfesoras();
       case 'profesora': return await formProfesora(p[1] === 'nueva' ? null : p[1]);
       case 'eventos': return await pantallaEventos(params);
-      case 'escaleta': return await pantallaEscaleta();
+      case 'escaleta': return await pantallaEscaleta(params);
       case 'reserva': return await formReserva(params);
       case 'articulo': return await formArticulo(params, p[1] === 'nuevo' ? null : p[1]);
       case 'evento':

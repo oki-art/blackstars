@@ -1302,6 +1302,12 @@ a.so-autoriz b{color:var(--gasto)}
 .cc-dias em a{color:var(--morado2);font-weight:700}
 .contab-gas .cc-dias > span{flex:none}
 
+/* Escaleta: anotaciones de luces, sonido y escenario debajo de cada número */
+.esc-lista li.esc-notas{display:grid;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:-2px 0 4px 26px;padding:8px 12px;min-height:0;border:1.5px dashed #D3C8F0;border-radius:14px;background:#fff}
+.esc-notas b{display:block;font-size:12px;color:#5A3BC4}
+.esc-notas span{display:block;font-size:13.5px;line-height:1.35;color:var(--negro)}
+@media(max-width:560px){.esc-lista li.esc-notas{grid-template-columns:minmax(0,1fr);gap:4px;margin-left:16px}.esc-notas div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px}.esc-notas b{display:inline}}
+@media print{#impresion.esc-print .esc-lista li.esc-notas{grid-template-columns:repeat(3,minmax(0,1fr));display:grid;align-items:start;border-radius:12px;margin:0 0 2px 40px;padding:4px 10px;gap:8px}#impresion.esc-print .esc-notas div{display:block}#impresion.esc-print .esc-notas b{display:block;font-size:7.5pt}#impresion.esc-print .esc-notas span{font-size:8.5pt;color:#1F1D2B}}
 /* Escaleta de la gala (Eventos › Escaleta gala de Navidad): voces en off en lila, actuaciones en blanco */
 .esc-acceso{margin-bottom:12px}
 .esc-tot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;background:#fff;border:1px solid rgba(70,55,140,.12);border-radius:18px;padding:14px 16px;margin-bottom:14px;box-shadow:0 8px 20px rgba(90,59,196,.08)}
