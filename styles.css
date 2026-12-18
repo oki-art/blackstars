@@ -1308,6 +1308,10 @@ a.so-autoriz b{color:var(--gasto)}
 .esc-notas span{display:block;font-size:13.5px;line-height:1.35;color:var(--negro)}
 @media(max-width:560px){.esc-lista li.esc-notas{grid-template-columns:minmax(0,1fr);gap:4px;margin-left:16px}.esc-notas div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px}.esc-notas b{display:inline}}
 @media print{#impresion.esc-print .esc-lista li.esc-notas{grid-template-columns:repeat(3,minmax(0,1fr));display:grid;align-items:start;border-radius:12px;margin:0 0 2px 40px;padding:4px 10px;gap:8px}#impresion.esc-print .esc-notas div{display:block}#impresion.esc-print .esc-notas b{display:block;font-size:7.5pt}#impresion.esc-print .esc-notas span{font-size:8.5pt;color:#1F1D2B}}
+/* Escaleta: final y despedida (sin tiempo) */
+.esc-lista li.fin{background:#EFE9FD;border-color:#D3C8F0}
+.esc-lista li.fin .esc-n{background:#fff}
+.esc-sw.f{background:#EFE9FD;border-color:#D3C8F0}
 /* Escaleta de la gala (Eventos › Escaleta gala de Navidad): voces en off en lila, actuaciones en blanco */
 .esc-acceso{margin-bottom:12px}
 .esc-tot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;background:#fff;border:1px solid rgba(70,55,140,.12);border-radius:18px;padding:14px 16px;margin-bottom:14px;box-shadow:0 8px 20px rgba(90,59,196,.08)}
@@ -1344,11 +1348,11 @@ a.so-autoriz b{color:var(--gasto)}
   .esc-im-tot b{display:block;font-family:'Sora',sans-serif;font-size:20pt;color:#5A3BC4;white-space:nowrap}
   .esc-im-tot span{font-size:8.5pt;color:#6B6881}
   #impresion.esc-print .esc-cols,#impresion.esc-print .esc-lista li{grid-template-columns:34px minmax(0,1fr) 44px 44px;gap:10px}
-  #impresion.esc-print .esc-lista{gap:6px}
+  #impresion.esc-print .esc-lista{gap:4px}
   #impresion.esc-print .esc-lista li{border-radius:999px;min-height:0;padding:5px 14px 5px 5px}
   #impresion.esc-print .esc-n{width:30px;height:30px;font-size:11pt}
   #impresion.esc-print .esc-txt u{white-space:normal}
-  #impresion.esc-print .esc-txt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:8px;text-align:center;font-size:11.5pt;color:#1F1D2B}
+  #impresion.esc-print .esc-txt{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:8px;text-align:center;font-size:11.5pt;color:#1F1D2B}
   #impresion.esc-print .esc-txt i{display:none}
   #impresion.esc-print .esc-txt u.vacia{display:block}
   #impresion.esc-print .esc-cols{font-size:8.5pt;color:#6B6881}
