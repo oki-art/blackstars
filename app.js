@@ -3559,9 +3559,9 @@ const ESCALETA = {
     { n: 12, voz: 1, p: ['Voz en off', '*Duende', 'Estrella mágica'], d: '1:02', a: ['Luces apagadas y un foco que juega con el público o el escenario', 'Pista de la voz en off', 'Escenario vacío'] },
     { n: 13, p: ['Comercial', '*Last Christmas', 'Navidad'], d: '3:24', a: ['Luces cálidas: amarillo, rojo y blanco', 'Pista 13', 'Entran al escenario y se lanza la música'] },
     { n: 14, p: ['Stardance', '*No Navidad', 'Conchy'], d: '3:16', a: ['Luces de colores (música movida)', 'Pista 14', 'Entran las niñas y, cuando están colocadas, se lanza la música'] },
-    // Cierre: tiempo estimado (≈10 min cada uno, lo dijo Raúl el 18-dic)
-    { n: 15, fin: 1, p: ['Final show', '*Entrega de premios', 'Todos al escenario'], d: '10:00' },
-    { n: 16, fin: 1, p: ['Despedida', '*Foto final', 'Recogida alumnas/os'], d: '10:00' }
+    // Cierre: tiempo estimado (≈5 + 5 min, lo dijo Raúl el 18-dic). No se suma al show: sale aparte
+    { n: 15, fin: 1, p: ['Final show', '*Entrega de premios', 'Todos al escenario'], d: '5:00' },
+    { n: 16, fin: 1, p: ['Despedida', '*Foto final', 'Recogida alumnas/os'], d: '5:00' }
   ]
 };
 function datosEscaleta() {
@@ -3571,9 +3571,10 @@ function datosEscaleta() {
   let acc = 0;
   const l = ESCALETA.numeros;
   const filas = l.map((x, k) => { const r = { ...x, entra: x.d || !(l[k - 1] && l[k - 1].fin) ? mmss(acc) : '—' }; if (x.d) acc += seg(x.d); return r; });
-  const con = filas.filter((x) => x.d), cruces = (con.length - 1) * ESCALETA.cruce;
-  const voces = con.filter((x) => x.voz).length, cierre = con.filter((x) => x.fin).length;
-  return { filas, total: minSeg(acc + cruces), musica: minSeg(acc), cruces: minSeg(cruces), nCruces: con.length - 1, voces, actuaciones: con.length - voces - cierre, nNumeros: con.length };
+  const con = filas.filter((x) => !x.fin), cruces = (con.length - 1) * ESCALETA.cruce;
+  const show = con.reduce((a, x) => a + seg(x.d), 0), fin = filas.filter((x) => x.fin).reduce((a, x) => a + seg(x.d), 0);
+  const voces = con.filter((x) => x.voz).length;
+  return { filas, total: minSeg(show + cruces), musica: minSeg(show), cruces: minSeg(cruces), cierre: minSeg(fin), nCruces: con.length - 1, voces, actuaciones: con.length - voces, nNumeros: con.length };
 }
 function htmlFilasEscaleta(d, notas = false) {
   // Cada parte con su punto pegado detrás (así el punto nunca empieza una línea en el móvil)
@@ -3588,7 +3589,7 @@ async function pantallaEscaleta(params) {
   const d = datosEscaleta(), notas = params && params.get('v') === 'notas';
   pintar(cabecera('Escaleta', { volver: '#/eventos', sub: 'Gala de Navidad · orden de salida' }) + `<main class="cont esc">
     <div class="filtros">${[['', 'Solo el orden'], ['notas', 'Con anotaciones']].map(([k, t]) => `<button data-ir="#/escaleta${k ? '?v=' + k : ''}" class="${(k === 'notas') === notas ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <div class="esc-tot"><div><b>${d.total}</b><span>en total</span></div><p>${d.nNumeros} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off · final y despedida ≈10 min cada uno (estimado)<br>${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</p></div>
+    <div class="esc-tot"><div><b>${d.total}</b><span>el show</span><em>+ ≈${d.cierre} final y despedida (estimado)</em></div><p>${d.nNumeros} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off · final y despedida aparte<br>Show: ${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</p></div>
     ${htmlFilasEscaleta(d, notas)}
     <button class="btn pri ancho" id="esc-pdf">${ico('bajar')} Descargar PDF</button>
   </main>`, 'mas');
@@ -3596,7 +3597,7 @@ async function pantallaEscaleta(params) {
 }
 function imprimirEscaleta(d, notas = false) {
   const div = document.createElement('div'); div.id = 'impresion'; div.className = 'esc-print';
-  div.innerHTML = `<header class="im-cab"><img src="icons/logo.png" alt=""><div class="im-t"><div class="im-k">Academia Blackstars · Gala de Navidad</div><h1>${notas ? 'Escaleta con anotaciones' : 'Escaleta de la gala'}</h1><div class="im-s">${d.nNumeros} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off · final y despedida ≈10 min cada uno (estimado) · ${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</div></div><div class="esc-im-tot"><b>${d.total}</b><span>en total</span></div></header>
+  div.innerHTML = `<header class="im-cab"><img src="icons/logo.png" alt=""><div class="im-t"><div class="im-k">Academia Blackstars · Gala de Navidad</div><h1>${notas ? 'Escaleta con anotaciones' : 'Escaleta de la gala'}</h1><div class="im-s">${d.nNumeros} números · ${d.actuaciones} actuaciones · ${d.voces} voces en off · final y despedida aparte · ${d.musica} de números + ${d.cruces} de cruces (${d.nCruces} × ${ESCALETA.cruce} s)</div></div><div class="esc-im-tot"><b>${d.total}</b><span>el show</span><em>+ ≈${d.cierre} final y despedida</em></div></header>
     <div class="esc">${htmlFilasEscaleta(d, notas)}</div>`;
   document.getElementById('impresion')?.remove(); document.body.appendChild(div);
   const titulo = document.title; document.title = ESCALETA.titulo + (notas ? ' - con anotaciones' : '');   // nombre del PDF al guardarlo
