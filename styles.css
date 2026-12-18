@@ -1345,7 +1345,8 @@ a.so-autoriz b{color:var(--gasto)}
 @media print{
   #impresion.esc-print .im-cab{margin-bottom:12px}
   #impresion.esc-print .im-t{flex:1}
-  .esc-im-tot{text-align:right}
+  .esc-im-tot{text-align:right;flex:none;margin-left:16px;max-width:42%}
+  #impresion.esc-print .im-t{min-width:0}
   .esc-im-tot b{display:block;font-family:'Sora',sans-serif;font-size:20pt;color:#5A3BC4;white-space:nowrap}
   .esc-im-tot span{display:block;font-size:8.5pt;color:#6B6881}
   .esc-im-tot em{font-size:9pt}
