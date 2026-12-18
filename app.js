@@ -3560,8 +3560,8 @@ const ESCALETA = {
     { n: 13, p: ['Comercial', '*Last Christmas', 'Navidad'], d: '3:24', a: ['Luces cálidas: amarillo, rojo y blanco', 'Pista 13', 'Entran al escenario y se lanza la música'] },
     { n: 14, p: ['Stardance', '*No Navidad', 'Conchy'], d: '3:16', a: ['Luces de colores (música movida)', 'Pista 14', 'Entran las niñas y, cuando están colocadas, se lanza la música'] },
     // Cierre: tiempo estimado (≈5 + 5 min, lo dijo Raúl el 18-dic). No se suma al show: sale aparte
-    { n: 15, fin: 1, p: ['Final show', '*Entrega de premios', 'Todos al escenario'], d: '5:00' },
-    { n: 16, fin: 1, p: ['Despedida', '*Foto final', 'Recogida alumnas/os'], d: '5:00' }
+    { n: 15, fin: 1, p: ['Final show', '*Entrega de premios', 'Todos al escenario'], d: '5:00', a: ['Luces todas encendidas', 'Música ambiente de fondo', 'Todos en el escenario'] },
+    { n: 16, fin: 1, p: ['Despedida', '*Foto final', 'Recogida alumnas/os'], d: '5:00', a: ['Luces todas encendidas', 'Música ambiente de fondo', 'Todos en el escenario'] }
   ]
 };
 function datosEscaleta() {
