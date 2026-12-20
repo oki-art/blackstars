@@ -49,7 +49,7 @@ const MODULOS = [
   ['alumnas', 'Alumnas'], ['profesoras', 'Profesoras'], ['clases', 'Clases'],
   ['inscripciones', 'Inscripciones'], ['incidencias', 'Incidencias'], ['normas', 'Normas'],
   ['caja', 'Caja'], ['eventos', 'Eventos'], ['formularios', 'Formularios'],
-  ['escuelas_amigas', 'Escuelas amigas'], ['logros', 'Logros'], ['iniciativas', 'Iniciativas'], ['documentos', 'Documentos'], ['pilates', 'Pilates (clase privada)'], ['contabilidad', 'Contabilidad (pagos al equipo)'], ['limpieza', 'Limpieza (lista e inventario)'], ['limpieza_informe', 'Limpieza: recibir el informe'], ['agenda', 'Agenda (temas importantes)'], ['sorteos', 'Sorteo de entradas: apuntar'], ['sorteos_sortear', 'Sorteo de entradas: cerrar y sortear'], ['cuotas', 'Cuotas profesoras (precio por hora)'], ['escaleta', 'Escaleta de la gala']
+  ['escuelas_amigas', 'Escuelas amigas'], ['logros', 'Logros'], ['iniciativas', 'Iniciativas'], ['documentos', 'Documentos'], ['pilates', 'Pilates (clase privada)'], ['contabilidad', 'Contabilidad (pagos al equipo)'], ['limpieza', 'Limpieza (lista e inventario)'], ['limpieza_informe', 'Limpieza: recibir el informe'], ['agenda', 'Agenda (temas importantes)'], ['sorteos', 'Sorteo de entradas: apuntar'], ['sorteos_sortear', 'Sorteo de entradas: cerrar y sortear'], ['cuotas', 'Cuotas profesoras (precio por hora)'], ['escaleta', 'Escaleta de la gala'], ['entrada_gala', 'Entrada a la gala (check en la puerta)']
 ];
 const DIAS = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const DIAS_C = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -503,6 +503,7 @@ async function pantallaInicio(vista = null) {
     ['normas', '#/normas', 'normas', 'Normas', 'Reglas de la escuela', false]
   ] : [
     ['agenda', '#/agenda', 'agenda', 'Agenda', 'Temas importantes', false],
+    ['entrada_gala', '#/entrada', 'check', 'Entrada a la gala', 'Check en la puerta', false],
     ['sorteos', '#/sorteos', 'ticket', 'Sorteo de entradas', 'Orden y butacas', false],
     ['alumnas', '#/alumna/nueva', 'insc', 'Nueva alumna', 'Dar de alta', true],
     ['inscripciones', '#/inscripciones', 'clases', 'Inscripciones', 'Altas y bajas en clases', false],
@@ -609,14 +610,14 @@ async function salirVerComo() {
 // "Solo lo suyo" en Iniciativas no hace a nadie profesora: recepción propone ideas y ve las suyas
 // Papel que se enseña en la insignia: Profesora, Gestión (casi todo editable, o recepción con la caja abierta) o Equipo
 const papel = (per) => esProfesora(per) ? 'Profesora'
-  : MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas', 'escaleta'].includes(m)).every(([m]) => per[m] && per[m].puede_escribir) ? 'Gestión'
+  : MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas', 'escaleta', 'entrada_gala'].includes(m)).every(([m]) => per[m] && per[m].puede_escribir) ? 'Gestión'
   : per.caja && per.caja.puede_escribir ? 'Gestión' : 'Equipo';
 const esProfesora = (permisos) => Object.entries(permisos).some(([m, p]) => p && p.solo_propias && m !== 'iniciativas');
 const PLANTILLAS = {
   profesora: { nombre: 'Profesora', solo: true, mods: PERMISOS_PROFE },
   caja: { nombre: 'Caja y recepción', solo: false, soloEn: ['iniciativas'], mods: { caja: 2, alumnas: 2, inscripciones: 2, clases: 1, formularios: 1, normas: 1, eventos: 1, iniciativas: 2 } },
   // Documentos, Pilates, Contabilidad y Limpieza no van en ninguna plantilla: solo los da la administración a mano
-  gestion: { nombre: 'Gestión', solo: false, mods: Object.fromEntries(MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas', 'escaleta'].includes(m)).map(([m]) => [m, 2])) }
+  gestion: { nombre: 'Gestión', solo: false, mods: Object.fromEntries(MODULOS.filter(([m]) => !['documentos', 'pilates', 'contabilidad', 'limpieza', 'limpieza_informe', 'agenda', 'sorteos', 'sorteos_sortear', 'cuotas', 'escaleta', 'entrada_gala'].includes(m)).map(([m]) => [m, 2])) }
 };
 const filasPlantilla = (t, perfil_id) => Object.entries(t.mods).map(([m, n]) => ({ ...(perfil_id ? { perfil_id } : {}), modulo: m, puede_ver: true, puede_escribir: n > 1, solo_propias: t.solo || (t.soloEn || []).includes(m) }));
 function resumenPersona(p, filas) {
@@ -3403,7 +3404,7 @@ async function pantallaSorteo(id, params) {
       ${ab ? `<p class="so-ayuda c">Cada alumna recibe su número al apuntarse (1, 2, 3…). Si se quita a alguien, las de detrás corren un puesto.${cobra ? ' Una vez pagada, sus entradas ya no se pueden cambiar (solo la administración puede deshacer el pago desde el evento).' : ''}</p>` : ''}`;
   pintar(cabecera('Sorteo de entradas', { volver: '#/sorteos', sub: esc(s.titulo) + (s.eventos && s.eventos.titulo !== s.titulo ? ' · ' + esc(s.eventos.titulo) : '') }) + `<main class="cont">
     ${stats}${cierre}${bola}${!cobra && ab && 'precio_entrada' in s && apuntaSorteo() ? `<a class="so-falta-evento" href="#/sorteos/${id}"><b>${ico('euro', 20)} Falta unir el sorteo a su evento</b><span>Para que las entradas salgan en Caja y se puedan cobrar, toca aquí, elige el evento y el precio (8 €) y guarda.</span></a>` : ''}${avisoPagos}${acciones}
-    ${sorteado ? `<div class="pestanas-ag so-tabs"><a class="${vista === 'orden' ? 'on' : ''}" href="${url('orden')}">Orden</a><a class="${vista === 'plano' ? 'on' : ''}" href="${url('plano')}">Plano</a><a class="${vista === 'lista' ? 'on' : ''}" href="${url('lista')}">Lista</a></div>` : ''}
+    ${sorteado ? `<div class="pestanas-ag so-tabs${veEntrada() ? ' eg-tabs' : ''}"><a class="${vista === 'orden' ? 'on' : ''}" href="${url('orden')}">Orden</a><a class="${vista === 'plano' ? 'on' : ''}" href="${url('plano')}">Plano</a><a class="${vista === 'lista' ? 'on' : ''}" href="${url('lista')}">Lista</a>${veEntrada() ? `<a href="#/sorteo/${id}/entrada">Entrada</a>` : ''}</div>` : ''}
     ${cuerpo}
     ${apuntaSorteo() ? `<a class="btn sec ancho" href="#/sorteos/${id}">${ico('lapiz', 18)} Nombre, evento, precio y butacas</a>` : ''}
   </main>`, 'inicio');
@@ -3460,6 +3461,158 @@ async function pantallaSorteo(id, params) {
     plano.onclick = (e) => { const b = e.target.closest('.so-but[data-num]'); if (b) elegir(+b.dataset.num === SORTEO_SEL ? null : +b.dataset.num); };
     if (SORTEO_SEL != null && rep.turnos.some((x) => x.p.numero === SORTEO_SEL)) elegir(SORTEO_SEL); else SORTEO_SEL = null;
   }
+}
+/* Entrada a la gala: en la puerta del teatro se marca quién ya ha entrado, butaca a butaca (048).
+   Las butacas salen del reparto del sorteo. Quién marca y a qué hora lo pone el servidor. */
+const veEntrada = () => puedeVer('entrada_gala') || veSorteos();
+const marcaEntrada = () => S.admin || puedeEditar('entrada_gala');
+const ENTRADA_UI = { q: '', filtro: 'faltan', timer: null };
+async function pantallaEntrada(id) {
+  if (!veEntrada()) return sinPermiso();
+  clearInterval(ENTRADA_UI.timer);
+  if (!id) {
+    const l = await q(sb.from('sorteos').select('id').eq('estado', 'sorteado').order('sorteado_en', { ascending: false }).limit(1));
+    if (!l.length) return pintar(cabecera('Entrada a la gala', { volver: '#/inicio' }) + `<main class="cont">${vacio('Aún no hay ningún sorteo de entradas hecho. Cuando se sortee, aquí saldrá la lista para la puerta.')}</main>`, 'inicio');
+    id = l[0].id;
+  }
+  const [s, parts] = await Promise.all([
+    q(sb.from('sorteos').select('*,eventos(id,titulo,fecha)').eq('id', id).single()),
+    q(sb.from('sorteo_participantes').select('*').eq('sorteo_id', id).order('numero'))
+  ]);
+  let marcas = await q(sb.from('sorteo_entradas_puerta').select('*').eq('sorteo_id', id));
+  const cobra = s.precio_entrada != null && !!s.evento_id;
+  const idsRes = parts.map((p) => p.reserva_id).filter(Boolean);
+  let res = cobra && idsRes.length ? await intentar(() => q(sb.from('evento_reservas').select('id,estado,importe').in('id', idsRes))) : [];
+  const resDe = (p) => res.find((r) => r.id === p.reserva_id) || null;
+  const sinPagar = (p) => { const r = resDe(p); return !!(cobra && r && r.estado !== 'pagada'); };
+  const rep = repartoSorteo(s, parts);
+  const ed = marcaEntrada(), cobrar = puedeEditar('caja');
+  // Cada alumna con sus butacas (las de lista de espera no tienen butaca)
+  const gente = rep.turnos.map((t) => ({ p: t.p, but: t.caben ? Array.from({ length: t.caben }, (_, j) => t.desde + j) : [], espera: t.espera }));
+  const filaDe = (b) => posButaca(b, s.por_fila).r + 1;
+  const filasTxt = (a) => { const f = [...new Set(a.map(filaDe))].sort((x, y) => x - y); return f.length === 1 ? `fila ${f[0]}` : `filas ${f[0]}–${f[f.length - 1]}`; };
+  const butTxt = (a) => a.length === 1 ? `butaca ${a[0]}` : `butacas ${rangoBut(a[0], a[a.length - 1])}`;
+  const marcaDe = (b) => marcas.find((m) => m.butaca === b) || null;
+  const dentro = (g) => g.but.filter(marcaDe).length;
+  const hora = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const ultima = (g) => g.but.map(marcaDe).filter(Boolean).sort((a, b) => a.entro_en < b.entro_en ? 1 : -1)[0];
+  const sub = esc(s.eventos ? s.eventos.titulo : s.titulo);
+  if (s.estado !== 'sorteado') return pintar(cabecera('Entrada a la gala', { volver: `#/sorteo/${id}`, sub }) + `<main class="cont">${vacio('Este sorteo aún no está hecho: las butacas se reparten al sortear.')}</main>`, 'inicio');
+  pintar(cabecera('Entrada a la gala', { volver: veSorteos() ? `#/sorteo/${id}` : '#/inicio', sub }) + `<main class="cont">
+    ${veSorteos() ? `<div class="pestanas-ag so-tabs eg-tabs"><a href="#/sorteo/${id}?v=orden">Orden</a><a href="#/sorteo/${id}?v=plano">Plano</a><a href="#/sorteo/${id}?v=lista">Lista</a><a class="on" href="#/sorteo/${id}/entrada">Entrada</a></div>` : ''}
+    <section class="eg-cont" aria-live="polite"><span class="eg-k">Entradas ya dentro del teatro</span>
+      <div class="eg-g"><b id="eg_den">0</b><span id="eg_tot"></span></div><div class="eg-barra"><i id="eg_bar"></i></div>
+      <div class="eg-tres"><div><b id="eg_fam"></b>familias dentro</div><div><b id="eg_fal"></b>entradas faltan</div><div><b id="eg_pen"></b>sin pagar</div></div></section>
+    <div class="eg-buscar"><label class="eg-campo">${ico('buscar', 20)}<input id="eg_q" type="text" inputmode="search" autocomplete="off" placeholder="Nombre, nº de alumna o de butaca" aria-label="Buscar"><button type="button" class="eg-x" id="eg_x" aria-label="Borrar búsqueda" hidden>×</button></label>
+      <div class="eg-filtros">${[['faltan', 'Faltan'], ['dentro', 'Dentro'], ['todas', 'Todas']].map(([k, t]) => `<button type="button" data-f="${k}">${t}</button>`).join('')}</div></div>
+    <div class="eg-lista" id="eg_lista"></div>
+    ${ed ? '' : '<p class="so-ayuda c">Puedes ver la lista, pero no marcar. Para marcar hace falta el permiso "Entrada a la gala".</p>'}
+  </main>`, 'inicio');
+  const $ = (x) => document.getElementById(x), lista = $('eg_lista');
+  if (!lista) return;
+  const qIn = $('eg_q'); qIn.value = ENTRADA_UI.q; $('eg_x').hidden = !ENTRADA_UI.q;
+  const CHK = ico('check', 28);
+  function contar() {
+    const tot = gente.reduce((t, g) => t + g.but.length, 0), den = gente.reduce((t, g) => t + dentro(g), 0);
+    $('eg_den').textContent = den; $('eg_tot').textContent = `de ${tot} entradas`; $('eg_bar').style.width = (tot ? den / tot * 100 : 0) + '%';
+    $('eg_fam').textContent = `${gente.filter((g) => g.but.length && dentro(g) === g.but.length).length}/${gente.filter((g) => g.but.length).length}`;
+    $('eg_fal').textContent = tot - den; $('eg_pen').textContent = gente.filter((g) => sinPagar(g.p)).length;
+  }
+  function repintar() {
+    const t = ENTRADA_UI.q.trim().toLowerCase(), nq = /^\d+$/.test(t) ? +t : null, f = ENTRADA_UI.filtro;
+    document.querySelectorAll('.eg-filtros [data-f]').forEach((b) => b.classList.toggle('on', b.dataset.f === f));
+    let l = gente.filter((g) => !t || g.p.nombre.toLowerCase().includes(t) || (nq != null && (g.p.numero === nq || g.but.includes(nq))));
+    if (!t && f === 'faltan') l = l.filter((g) => g.but.length && dentro(g) < g.but.length);
+    if (!t && f === 'dentro') l = l.filter((g) => dentro(g) > 0);
+    l.sort((a, b) => a.p.numero - b.p.numero);
+    lista.innerHTML = l.map((g) => {
+      const d = dentro(g), n = g.but.length, todo = n && d === n, u = ultima(g), pend = sinPagar(g.p);
+      return `<div class="eg-fila${todo ? ' dentro' : ''}" data-p="${g.p.id}" role="button" tabindex="0">
+        <span class="eg-num">${g.p.numero}</span>
+        <span class="eg-quien"><b>${esc(g.p.nombre)}</b>${g.p.clase ? `<span class="eg-c">${esc(g.p.clase)}</span>` : ''}
+          <span class="eg-dat"><span class="eg-chip ent">${g.p.entradas} entrada${g.p.entradas === 1 ? '' : 's'}</span>${n ? `<span class="eg-chip but">${filasTxt(g.but)} · ${butTxt(g.but)}</span>` : ''}${g.espera ? `<span class="eg-chip esp">${n ? `+${g.espera} ` : ''}en lista de espera</span>` : ''}${pend ? `<span class="eg-chip nop">Sin pagar · ${eur(g.p.entradas * s.precio_entrada)}</span>` : ''}</span>
+          ${todo ? `<span class="eg-hora">${ico('check', 14)} Entraron ${hora(u.entro_en)}${u.entro_nombre ? ' · ' + esc(u.entro_nombre) : ''}</span>` : d ? `<span class="eg-parc">${d} de ${n} dentro</span>` : ''}</span>
+        ${n ? `<button type="button" class="eg-chk${todo ? ' si' : d ? ' medio' : ''}" data-chk="${g.p.id}" aria-pressed="${!!todo}" aria-label="${todo ? 'Ver' : 'Marcar que ha entrado'} ${esc(g.p.nombre)}" ${ed ? '' : 'disabled'}>${d && !todo ? `${d}/${n}` : CHK}</button>` : ''}</div>`;
+    }).join('') || vacio(t ? 'No sale nadie con esa búsqueda.' : f === 'faltan' ? '¡Ya han entrado todas! 🎉' : 'Aún no ha entrado nadie.');
+    contar();
+  }
+  const recargar = async () => { marcas = await q(sb.from('sorteo_entradas_puerta').select('*').eq('sorteo_id', id)); };
+  const marcar = async (g, buts) => {
+    const faltan = buts.filter((b) => !marcaDe(b));
+    if (!faltan.length) return [];
+    const nuevas = await q(sb.from('sorteo_entradas_puerta').insert(faltan.map((b) => ({ sorteo_id: id, participante_id: g.p.id, butaca: b }))).select('*'));
+    marcas = marcas.concat(nuevas); return nuevas;
+  };
+  const quitar = async (ms) => { if (!ms.length) return; await q(sb.from('sorteo_entradas_puerta').delete().in('id', ms.map((m) => m.id))); const ids = new Set(ms.map((m) => m.id)); marcas = marcas.filter((m) => !ids.has(m.id)); };
+  const deshacer = (txt, ms) => avisoDeshacer(txt, async () => { try { await quitar(ms); repintar(); } catch (er) { aviso(traducirError(er), true); } });
+  async function todas(g) {
+    try { const n = await marcar(g, g.but); repintar(); deshacer(`${g.p.nombre}: ${g.but.length} dentro`, n); }
+    catch (er) { aviso(traducirError(er), true); await recargar().catch(() => {}); repintar(); }
+  }
+  function hoja(g) {
+    cerrarHoja(); const tt = document.getElementById('eg_toast'); if (tt) tt.classList.remove('ver');
+    const capa = document.createElement('div'); capa.className = 'eg-velo'; capa.id = 'eg_velo';
+    document.body.appendChild(capa); document.body.classList.add('sin-scroll');
+    const pintarHoja = () => {
+      const d = dentro(g), n = g.but.length, todo = d === n, u = ultima(g), pend = sinPagar(g.p), imp = eur(g.p.entradas * s.precio_entrada);
+      capa.innerHTML = `<div class="eg-hoja" role="dialog" aria-modal="true" aria-labelledby="eg_ht"><div class="eg-asa"></div>
+        <div class="eg-hcab"><span class="eg-num">${g.p.numero}</span><div><h2 id="eg_ht">${esc(g.p.nombre)}</h2><p>${g.p.clase ? esc(g.p.clase) + ' · ' : ''}${g.p.entradas} entrada${g.p.entradas === 1 ? '' : 's'} · ${filasTxt(g.but)}</p></div></div>
+        ${pend ? `<div class="eg-alerta"><b>Falta pagar ${imp}</b>${g.p.entradas} × ${eur(s.precio_entrada)}. ${cobrar ? 'Cobra antes de dejar pasar, o deja pasar y se queda pendiente en Caja.' : 'Avisa a quien lleve la caja, o deja pasar y se queda pendiente.'}</div>` : ''}
+        ${g.espera ? `<div class="eg-alerta esp"><b>${g.espera} entrada${g.espera === 1 ? '' : 's'} en lista de espera</b>No tienen butaca asignada.</div>` : ''}
+        <div class="eg-sec">Toca cada butaca según vayan entrando · ${d} de ${n} dentro</div>
+        <div class="eg-asientos">${g.but.map((b) => { const m = marcaDe(b); return `<button type="button" class="eg-asi${m ? ' si' : ''}" data-b="${b}" aria-pressed="${!!m}" ${ed ? '' : 'disabled'}><b>${b}</b><span>fila ${filaDe(b)}${m ? ' · ' + hora(m.entro_en) : ''}</span></button>`; }).join('')}</div>
+        <div class="eg-btns">
+          ${ed && pend && cobrar ? `<div class="eg-sec">Cobrar ${imp} y que entren:</div><div class="eg-met">${METODOS.map(([k, t]) => `<button type="button" class="btn ${k === 'efectivo' ? 'pri' : 'sec'}" data-met="${k}">${t}</button>`).join('')}</div>` : ''}
+          ${ed && !todo ? `<button type="button" class="btn ${pend ? 'sec' : 'pri eg-ok'} ancho" data-acc="todas">${pend ? 'Dejar pasar sin cobrar' : `Entran ${n === 1 ? 'la 1' : `las ${n}`}`}</button>` : ''}
+          ${ed && d ? '<button type="button" class="btn sec ancho eg-rojo" data-acc="quitar">Quitar el check (no han entrado)</button>' : ''}
+          <button type="button" class="btn sec ancho" data-acc="cerrar">Cerrar</button></div>
+        ${u ? `<p class="eg-quienm">Último check: ${hora(u.entro_en)}${u.entro_nombre ? ' · ' + esc(u.entro_nombre) : ''}</p>` : ''}</div>`;
+    };
+    pintarHoja();
+    capa.onclick = async (e) => {
+      if (e.target === capa) return cerrarHoja();
+      const a = e.target.closest('[data-b]'), b = e.target.closest('[data-acc]'), m = e.target.closest('[data-met]');
+      if (!a && !b && !m) return;
+      const el = a || b || m; el.disabled = true;
+      try {
+        if (a) { const bu = +a.dataset.b, mk = marcaDe(bu); if (mk) await quitar([mk]); else await marcar(g, [bu]); repintar(); return pintarHoja(); }
+        if (m) { await q(sb.rpc('pagar_reserva', { p_id: g.p.reserva_id, p_metodo: m.dataset.met })); res = res.map((r) => r.id === g.p.reserva_id ? { ...r, estado: 'pagada' } : r); await marcar(g, g.but); aviso(`Cobrado ${eur(g.p.entradas * s.precio_entrada)} · ${g.p.nombre} dentro`); }
+        else if (b.dataset.acc === 'todas') { const n = await marcar(g, g.but); deshacer(`${g.p.nombre}: ${g.but.length} dentro`, n); }
+        else if (b.dataset.acc === 'quitar') { const ms = g.but.map(marcaDe).filter(Boolean); await quitar(ms); avisoDeshacer(`Quitado el check de ${g.p.nombre}`, async () => { try { await marcar(g, ms.map((x) => x.butaca)); repintar(); } catch (er) { aviso(traducirError(er), true); } }); }
+        cerrarHoja(); repintar();
+      } catch (er) { aviso(traducirError(er), true); el.disabled = false; await recargar().catch(() => {}); repintar(); pintarHoja(); }
+    };
+    const f = capa.querySelector('.btn'); if (f) f.focus();
+  }
+  lista.onclick = (e) => {
+    const c = e.target.closest('[data-chk]'), fi = e.target.closest('.eg-fila');
+    const g = fi && gente.find((x) => x.p.id === fi.dataset.p); if (!g) return;
+    if (c && ed && dentro(g) < g.but.length && !sinPagar(g.p)) return todas(g);
+    hoja(g);
+  };
+  lista.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('eg-fila')) { e.preventDefault(); e.target.click(); } };
+  qIn.oninput = () => { ENTRADA_UI.q = qIn.value; $('eg_x').hidden = !qIn.value; repintar(); };
+  $('eg_x').onclick = () => { qIn.value = ''; ENTRADA_UI.q = ''; $('eg_x').hidden = true; repintar(); qIn.focus(); };
+  document.querySelector('.eg-filtros').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { ENTRADA_UI.filtro = b.dataset.f; repintar(); } };
+  repintar();
+  // Varias personas en la puerta: cada 10 s se trae lo que han marcado las demás
+  const ruta = location.hash;
+  ENTRADA_UI.timer = setInterval(async () => {
+    if (location.hash !== ruta) return clearInterval(ENTRADA_UI.timer);
+    if (document.hidden || document.getElementById('eg_velo')) return;
+    try { await recargar(); repintar(); } catch (er) { /* sin conexión: se reintenta */ }
+  }, 10000);
+}
+function cerrarHoja() { const c = document.getElementById('eg_velo'); if (c) { c.remove(); document.body.classList.remove('sin-scroll'); } }
+addEventListener('hashchange', cerrarHoja);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarHoja(); });
+// Aviso abajo con botón Deshacer (unos segundos)
+function avisoDeshacer(txt, fn) {
+  let t = document.getElementById('eg_toast');
+  if (!t) { t = document.createElement('div'); t.id = 'eg_toast'; t.className = 'eg-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.innerHTML = '<span></span><button type="button">Deshacer</button>'; t.querySelector('span').textContent = txt;
+  t.classList.add('ver'); clearTimeout(avisoDeshacer.t); avisoDeshacer.t = setTimeout(() => t.classList.remove('ver'), 6000);
+  t.querySelector('button').onclick = () => { t.classList.remove('ver'); fn(); };
 }
 async function formApuntarSorteo(id, params) {
   if (!apuntaSorteo()) return sinPermiso();
@@ -6068,7 +6221,8 @@ async function router() {
       case 'lista': return await pantallaLista(params);
       case 'limpieza': return await pantallaLimpieza(params);
       case 'sorteos': return p[1] ? await formSorteo(p[1] === 'nuevo' ? null : p[1]) : await pantallaSorteos();
-      case 'sorteo': return p[2] === 'apuntar' ? await formApuntarSorteo(p[1], params) : await pantallaSorteo(p[1], params);
+      case 'sorteo': return p[2] === 'apuntar' ? await formApuntarSorteo(p[1], params) : p[2] === 'entrada' ? await pantallaEntrada(p[1]) : await pantallaSorteo(p[1], params);
+      case 'entrada': return await pantallaEntrada(null);
       case 'cuotas': return await pantallaCuotas(params);
       case 'agenda': return p[1] ? await formTemaAgenda(p[1] === 'nuevo' ? null : p[1]) : await pantallaAgenda(params);
       case 'logros':
