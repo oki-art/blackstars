@@ -3480,13 +3480,10 @@ async function pantallaEntrada(id) {
     q(sb.from('sorteo_participantes').select('*').eq('sorteo_id', id).order('numero'))
   ]);
   let marcas = await q(sb.from('sorteo_entradas_puerta').select('*').eq('sorteo_id', id));
-  const cobra = s.precio_entrada != null && !!s.evento_id;
-  const idsRes = parts.map((p) => p.reserva_id).filter(Boolean);
-  let res = cobra && idsRes.length ? await intentar(() => q(sb.from('evento_reservas').select('id,estado,importe').in('id', idsRes))) : [];
-  const resDe = (p) => res.find((r) => r.id === p.reserva_id) || null;
-  const sinPagar = (p) => { const r = resDe(p); return !!(cobra && r && r.estado !== 'pagada'); };
+  // Raúl (20-dic): en la puerta todas cuentan como pagadas; el pago no se mira aquí
+  const sinPagar = () => false;
   const rep = repartoSorteo(s, parts);
-  const ed = marcaEntrada(), cobrar = puedeEditar('caja');
+  const ed = marcaEntrada();
   // Cada alumna con sus butacas (las de lista de espera no tienen butaca)
   const gente = rep.turnos.map((t) => ({ p: t.p, but: t.caben ? Array.from({ length: t.caben }, (_, j) => t.desde + j) : [], espera: t.espera }));
   const filaDe = (b) => posButaca(b, s.por_fila).r + 1;
@@ -3502,7 +3499,7 @@ async function pantallaEntrada(id) {
     ${veSorteos() ? `<div class="pestanas-ag so-tabs eg-tabs"><a href="#/sorteo/${id}?v=orden">Orden</a><a href="#/sorteo/${id}?v=plano">Plano</a><a href="#/sorteo/${id}?v=lista">Lista</a><a class="on" href="#/sorteo/${id}/entrada">Entrada</a></div>` : ''}
     <section class="eg-cont" aria-live="polite"><span class="eg-k">Entradas ya dentro del teatro</span>
       <div class="eg-g"><b id="eg_den">0</b><span id="eg_tot"></span></div><div class="eg-barra"><i id="eg_bar"></i></div>
-      <div class="eg-tres"><div><b id="eg_fam"></b>familias dentro</div><div><b id="eg_fal"></b>entradas faltan</div><div><b id="eg_pen"></b>sin pagar</div></div></section>
+      <div class="eg-tres eg-dos"><div><b id="eg_fam"></b>familias dentro</div><div><b id="eg_fal"></b>entradas faltan</div></div></section>
     <div class="eg-buscar"><label class="eg-campo">${ico('buscar', 20)}<input id="eg_q" type="text" inputmode="search" autocomplete="off" placeholder="Nombre, nº de alumna o de butaca" aria-label="Buscar"><button type="button" class="eg-x" id="eg_x" aria-label="Borrar búsqueda" hidden>×</button></label>
       <div class="eg-filtros">${[['faltan', 'Faltan'], ['dentro', 'Dentro'], ['todas', 'Todas']].map(([k, t]) => `<button type="button" data-f="${k}">${t}</button>`).join('')}</div></div>
     <div class="eg-lista" id="eg_lista"></div>
@@ -3516,7 +3513,7 @@ async function pantallaEntrada(id) {
     const tot = gente.reduce((t, g) => t + g.but.length, 0), den = gente.reduce((t, g) => t + dentro(g), 0);
     $('eg_den').textContent = den; $('eg_tot').textContent = `de ${tot} entradas`; $('eg_bar').style.width = (tot ? den / tot * 100 : 0) + '%';
     $('eg_fam').textContent = `${gente.filter((g) => g.but.length && dentro(g) === g.but.length).length}/${gente.filter((g) => g.but.length).length}`;
-    $('eg_fal').textContent = tot - den; $('eg_pen').textContent = gente.filter((g) => sinPagar(g.p)).length;
+    $('eg_fal').textContent = tot - den;
   }
   function repintar() {
     const t = ENTRADA_UI.q.trim().toLowerCase(), nq = /^\d+$/.test(t) ? +t : null, f = ENTRADA_UI.filtro;
@@ -3531,7 +3528,7 @@ async function pantallaEntrada(id) {
         <span class="eg-num">${g.p.numero}</span>
         <span class="eg-quien"><b>${esc(g.p.nombre)}</b>${g.p.clase ? `<span class="eg-c">${esc(g.p.clase)}</span>` : ''}
           <span class="eg-dat"><span class="eg-chip ent">${g.p.entradas} entrada${g.p.entradas === 1 ? '' : 's'}</span>${n ? `<span class="eg-chip but">${filasTxt(g.but)} · ${butTxt(g.but)}</span>` : ''}${g.espera ? `<span class="eg-chip esp">${n ? `+${g.espera} ` : ''}en lista de espera</span>` : ''}${pend ? `<span class="eg-chip nop">Sin pagar · ${eur(g.p.entradas * s.precio_entrada)}</span>` : ''}</span>
-          ${todo ? `<span class="eg-hora">${ico('check', 14)} Entraron ${hora(u.entro_en)}${u.entro_nombre ? ' · ' + esc(u.entro_nombre) : ''}</span>` : d ? `<span class="eg-parc">${d} de ${n} dentro</span>` : ''}</span>
+          ${todo ? `<span class="eg-hora">${ico('check', 14)} Entraron ${hora(u.entro_en)}${u.entro_nombre ? ' · ' + esc(u.entro_nombre) : ''}</span>` : d ? `<span class="eg-parc">${d} de ${n} dentro</span>` : ''}${d && ed ? `<span class="eg-corr">${ico('lapiz', 13)} Toca para corregir</span>` : ''}</span>
         ${n ? `<button type="button" class="eg-chk${todo ? ' si' : d ? ' medio' : ''}" data-chk="${g.p.id}" aria-pressed="${!!todo}" aria-label="${todo ? 'Ver' : 'Marcar que ha entrado'} ${esc(g.p.nombre)}" ${ed ? '' : 'disabled'}>${d && !todo ? `${d}/${n}` : CHK}</button>` : ''}</div>`;
     }).join('') || vacio(t ? 'No sale nadie con esa búsqueda.' : f === 'faltan' ? '¡Ya han entrado todas! 🎉' : 'Aún no ha entrado nadie.');
     contar();
@@ -3554,30 +3551,27 @@ async function pantallaEntrada(id) {
     const capa = document.createElement('div'); capa.className = 'eg-velo'; capa.id = 'eg_velo';
     document.body.appendChild(capa); document.body.classList.add('sin-scroll');
     const pintarHoja = () => {
-      const d = dentro(g), n = g.but.length, todo = d === n, u = ultima(g), pend = sinPagar(g.p), imp = eur(g.p.entradas * s.precio_entrada);
+      const d = dentro(g), n = g.but.length, todo = d === n, u = ultima(g);
       capa.innerHTML = `<div class="eg-hoja" role="dialog" aria-modal="true" aria-labelledby="eg_ht"><div class="eg-asa"></div>
         <div class="eg-hcab"><span class="eg-num">${g.p.numero}</span><div><h2 id="eg_ht">${esc(g.p.nombre)}</h2><p>${g.p.clase ? esc(g.p.clase) + ' · ' : ''}${g.p.entradas} entrada${g.p.entradas === 1 ? '' : 's'} · ${filasTxt(g.but)}</p></div></div>
-        ${pend ? `<div class="eg-alerta"><b>Falta pagar ${imp}</b>${g.p.entradas} × ${eur(s.precio_entrada)}. ${cobrar ? 'Cobra antes de dejar pasar, o deja pasar y se queda pendiente en Caja.' : 'Avisa a quien lleve la caja, o deja pasar y se queda pendiente.'}</div>` : ''}
         ${g.espera ? `<div class="eg-alerta esp"><b>${g.espera} entrada${g.espera === 1 ? '' : 's'} en lista de espera</b>No tienen butaca asignada.</div>` : ''}
-        <div class="eg-sec">Toca cada butaca según vayan entrando · ${d} de ${n} dentro</div>
+        <div class="eg-sec">Toca cada butaca para marcarla o desmarcarla · ${d} de ${n} dentro</div>
         <div class="eg-asientos">${g.but.map((b) => { const m = marcaDe(b); return `<button type="button" class="eg-asi${m ? ' si' : ''}" data-b="${b}" aria-pressed="${!!m}" ${ed ? '' : 'disabled'}><b>${b}</b><span>fila ${filaDe(b)}${m ? ' · ' + hora(m.entro_en) : ''}</span></button>`; }).join('')}</div>
         <div class="eg-btns">
-          ${ed && pend && cobrar ? `<div class="eg-sec">Cobrar ${imp} y que entren:</div><div class="eg-met">${METODOS.map(([k, t]) => `<button type="button" class="btn ${k === 'efectivo' ? 'pri' : 'sec'}" data-met="${k}">${t}</button>`).join('')}</div>` : ''}
-          ${ed && !todo ? `<button type="button" class="btn ${pend ? 'sec' : 'pri eg-ok'} ancho" data-acc="todas">${pend ? 'Dejar pasar sin cobrar' : `Entran ${n === 1 ? 'la 1' : `las ${n}`}`}</button>` : ''}
-          ${ed && d ? '<button type="button" class="btn sec ancho eg-rojo" data-acc="quitar">Quitar el check (no han entrado)</button>' : ''}
+          ${ed && !todo ? `<button type="button" class="btn pri eg-ok ancho" data-acc="todas">Entran ${n === 1 ? 'la 1' : `las ${n}`}</button>` : ''}
+          ${ed && d ? '<button type="button" class="btn sec ancho eg-rojo" data-acc="quitar">Corregir: quitar el check (no han entrado)</button>' : ''}
           <button type="button" class="btn sec ancho" data-acc="cerrar">Cerrar</button></div>
         ${u ? `<p class="eg-quienm">Último check: ${hora(u.entro_en)}${u.entro_nombre ? ' · ' + esc(u.entro_nombre) : ''}</p>` : ''}</div>`;
     };
     pintarHoja();
     capa.onclick = async (e) => {
       if (e.target === capa) return cerrarHoja();
-      const a = e.target.closest('[data-b]'), b = e.target.closest('[data-acc]'), m = e.target.closest('[data-met]');
-      if (!a && !b && !m) return;
-      const el = a || b || m; el.disabled = true;
+      const a = e.target.closest('[data-b]'), b = e.target.closest('[data-acc]');
+      if (!a && !b) return;
+      const el = a || b; el.disabled = true;
       try {
         if (a) { const bu = +a.dataset.b, mk = marcaDe(bu); if (mk) await quitar([mk]); else await marcar(g, [bu]); repintar(); return pintarHoja(); }
-        if (m) { await q(sb.rpc('pagar_reserva', { p_id: g.p.reserva_id, p_metodo: m.dataset.met })); res = res.map((r) => r.id === g.p.reserva_id ? { ...r, estado: 'pagada' } : r); await marcar(g, g.but); aviso(`Cobrado ${eur(g.p.entradas * s.precio_entrada)} · ${g.p.nombre} dentro`); }
-        else if (b.dataset.acc === 'todas') { const n = await marcar(g, g.but); deshacer(`${g.p.nombre}: ${g.but.length} dentro`, n); }
+        if (b.dataset.acc === 'todas') { const n = await marcar(g, g.but); deshacer(`${g.p.nombre}: ${g.but.length} dentro`, n); }
         else if (b.dataset.acc === 'quitar') { const ms = g.but.map(marcaDe).filter(Boolean); await quitar(ms); avisoDeshacer(`Quitado el check de ${g.p.nombre}`, async () => { try { await marcar(g, ms.map((x) => x.butaca)); repintar(); } catch (er) { aviso(traducirError(er), true); } }); }
         cerrarHoja(); repintar();
       } catch (er) { aviso(traducirError(er), true); el.disabled = false; await recargar().catch(() => {}); repintar(); pintarHoja(); }
